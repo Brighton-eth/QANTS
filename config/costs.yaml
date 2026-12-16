@@ -1,6 +1,13 @@
 # Modèle de coûts par venue (FR-BT-02). Valeurs en points de base (1 pb = 0,01 %).
-# Grille standard Binance sans remise (VIP 0) : spot 10/10 pb, USDⓈ-M 2/5 pb.
-# PROVISOIRE : à vérifier et calibrer en T-1.5 (spread estimé, glissement mesuré).
+# Coût d'un ordre au marché (taker) = frais + demi-spread + glissement ; un ordre limite
+# exécuté (maker) ne paie que ses frais. Le funding des perpétuels vient des données.
+#
+# Frais : grille standard Binance, utilisateur régulier (VIP 0), sans remise BNB,
+# vérifiée le 16/12/2026 : spot 0,10 % / 0,10 % ; USDⓈ-M 0,02 % / 0,05 %.
+# Demi-spread : l'estimateur d'Abdi-Ranaldo sur barres 1 min (quant costs estimate) donne
+# moins de 0,2 pb pour BTC et ETH ; 0,5 pb est donc prudent.
+# Glissement : 1 pb par défaut, à remplacer par le markout mesuré en paper trading (FR-EXE-04).
+# Forex : courtier non choisi (question ouverte du PRD) ; commission type ECN 0,35 pb par côté.
 venues:
   binance_spot:
     maker_bp: 10.0
@@ -15,8 +22,8 @@ venues:
     slippage_bp: 1.0
     funding: true
   dukascopy:
-    maker_bp: 0.0
-    taker_bp: 0.0
+    maker_bp: 0.35
+    taker_bp: 0.35
     half_spread_bp: 0.5
     slippage_bp: 0.5
     funding: false

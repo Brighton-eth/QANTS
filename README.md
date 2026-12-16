@@ -23,6 +23,8 @@ uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
 uv run quant regimes                       # -> data/reports/regimes.json
 uv run quant console build                 # -> console/index.html
+uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
+uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
 ```
 
 Les fichiers déjà téléchargés (`data/raw/`) ne sont jamais retéléchargés.
@@ -47,7 +49,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 
 | Dossier | Module du PRD | État |
 | --- | --- | --- |
-| `config/` | instruments, coûts, risque (Pydantic) | fait (T-0.4) ; coûts provisoires jusqu'à T-1.5 |
+| `config/` | instruments, coûts, risque (Pydantic) | fait (T-0.4) ; coûts calibrés (T-1.5) |
 | `src/quant/data/` | M1 ingestion | Binance (archive + API), Dukascopy |
 | `src/quant/quality/` | M2 contrôle qualité | fait |
 | `src/quant/regimes/` | M4 HMM, filtrage forward | fait ; walk-forward en T-2.4 |
