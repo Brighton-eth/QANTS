@@ -119,3 +119,43 @@ def test_prices_daily_and_hourly(tmp_path: Path) -> None:
     assert d["h"][0] == pytest.approx(day["high"].max())
     assert d["v"][0] == pytest.approx(day["volume"].sum(), rel=1e-6)
     assert len(h["t"]) == 30 * 24 + 1 and h["t"][-1] == "2024-02-09T23:00"
+
+
+def test_prices_open_is_first_minute(tmp_path: Path) -> None:
+    df = make_bars("2024-01-01", 2 * 1440)
+    df["venue"] = "binance_spot"
+    store.write_bars("BTCUSDT", df, root=tmp_path)
+    d = console.prices([("BTCUSDT", "binance_spot")], tmp_path)["BTCUSDT"]["daily"]
+    assert d["o"][1] == pytest.approx(df["open"].iloc[1440])
+
+
+def test_hypotheses_summary_flags_invalid(tmp_path: Path) -> None:
+    (tmp_path / "H-009.yaml").write_text("id: H-009\ntitre: x\n")
+    out = console.hypotheses(tmp_path)
+    assert out[0]["id"] == "H-009" and out[0]["statut"] == "invalide"
+    real = console.hypotheses()
+    assert {h["id"] for h in real} >= {"H-001"}
+    assert all(h["dsr_min"] >= 0.95 for h in real if h["statut"] != "invalide")
+
+
+def test_trials_summary_empty_and_best(tmp_path: Path) -> None:
+    from quant.lab import trials
+
+    path = tmp_path / "trials.parquet"
+    assert console.trials_summary(path) == {"n": 0, "by_hypothesis": {}, "best": []}
+    t = trials.start("H-001", {"a": 1}, "hash", path=path)
+    trials.finish(t, "done", sharpe_net=1.2, dsr=0.97, n_trades=400, path=path)
+    trials.start("H-001", {"a": 2}, "hash", path=path)
+    s = console.trials_summary(path)
+    assert s["n"] == 2 and s["by_hypothesis"] == {"H-001": 2}
+    assert s["best"][0]["dsr"] == pytest.approx(0.97) and s["best"][0]["n_trades"] == 400
+
+
+def test_costs_and_risk_from_config() -> None:
+    from quant import settings
+
+    c = {x["venue"]: x for x in console.costs_summary(settings.load_costs())}
+    assert c["binance_um"]["taker_rt_bp"] == pytest.approx(13.0)
+    assert c["binance_um"]["maker_rt_bp"] == pytest.approx(4.0)
+    r = console.risk_limits(settings.load_risk())
+    assert r["max_leverage"] <= 3 and r["capital_cap_eur"] <= 5000

@@ -3,441 +3,499 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Console quant Sawego</title>
-<meta name="claude:search" content="Application mobile de cockpit de trading quantitatif, affichée dans un cadre de téléphone : régime de marché détecté par modèle de Markov caché, limites de risque, file des hypothèses de signaux, qualité des données crypto et feuille de route. Interface sombre bleu nuit, chiffres tabulaires, barre d'onglets en bas. Cockpit quant, terminal de recherche, tableau de bord de hedge fund.">
+<title>Sawego Quant · console</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--page:#06131C;--bg:#00202F;--card:#04293C;--card2:#073247;--bord:#0F4A66;--txt:#F2F7FA;--txt2:#9DB6C4;--txt3:#7E9AAB;--accent:#3FA0DE;--accent-soft:#0B3A55;--vert:#A5D95E;--nuit:#003451;--succes:#4CC79A;--succes-soft:#0E3328;--alerte:#F5A25D;--alerte-soft:#3A2410;--danger:#F97066;--danger-soft:#3D1714;--muted:#4E7186;--calme:#A5D95E;--actif:#3FA0DE;--stress:#F97066}
-*{box-sizing:border-box;min-width:0}
+:root{color-scheme:dark;--page:#041019;--bg:#061A26;--card:#08222F;--card2:#0C2C3C;--bord:#123A4E;--bord2:#1B4E66;--txt:#F2F7FA;--txt2:#A7BFCC;--txt3:#7E9AAB;--accent:#3FA0DE;--accent-soft:#0B3A55;--vert:#A5D95E;--vert-soft:#24361A;--nuit:#003451;--up:#4CC79A;--up-soft:#0E3328;--alerte:#F5A25D;--alerte-soft:#3A2410;--dn:#F97066;--dn-soft:#3D1714;--muted:#3C5F73;--calme:#A5D95E;--actif:#3FA0DE;--stress:#F97066}
+*{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;background:var(--page);color:var(--txt);font:14px/1.5 Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
-h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:28px;font-weight:800;letter-spacing:-.01em}h2{font-size:16px;line-height:24px;font-weight:800}h3{font-size:14px;line-height:20px;font-weight:800}
-.num{font-variant-numeric:tabular-nums}.sec{color:var(--txt2)}.ter{color:var(--txt3)}.xs{font-size:12px;line-height:18px}
-:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(63,160,222,.55);border-radius:9999px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--page);color:var(--txt);font:14px/1.5 Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:28px;font-weight:800}h2{font-size:13px;line-height:18px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--txt2)}h3{font-size:14px;line-height:20px;font-weight:800}
+.num{font-variant-numeric:tabular-nums}.sec{color:var(--txt2)}.ter{color:var(--txt3)}.xs{font-size:12px;line-height:18px}.up{color:var(--up)}.dn{color:var(--dn)}
+code{font-size:11px;background:var(--bg);border:1px solid var(--bord);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+a{color:var(--accent)}
+button{font:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---------- cadre ---------- */
+.app{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100%}
+.side{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:18px;padding:22px 16px;background:var(--bg);border-right:1px solid var(--bord)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px;padding:0 6px}.logo em{font-style:normal;color:var(--vert)}
+.logo svg{width:28px;height:28px}
+nav.menu{display:flex;flex-direction:column;gap:4px}
+nav.menu a{display:flex;align-items:center;gap:12px;min-height:42px;padding:0 12px;border-radius:12px;color:var(--txt2);text-decoration:none;font-weight:700;font-size:14px;border:1px solid transparent}
+nav.menu a svg{width:20px;height:20px;flex:none}
+nav.menu a:hover{background:var(--card)}
+nav.menu a[aria-current=page]{color:var(--vert);background:var(--vert-soft);border-color:#3B5A22}
+.next{margin-top:auto;background:linear-gradient(160deg,#0C3146,#08222F);border:1px solid var(--bord2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.next .k{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--vert);text-transform:uppercase}
+main{min-width:0;padding:22px 26px 40px;display:flex;flex-direction:column;gap:18px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.top>div:first-child{flex:1;min-width:200px}
+.bdg{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:3px 9px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap;background:var(--card2);color:var(--txt2)}
+.bdg::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.b-s{background:var(--up-soft);color:var(--up)}.b-a{background:var(--alerte-soft);color:var(--alerte)}.b-d{background:var(--dn-soft);color:var(--dn)}.b-b{background:var(--accent-soft);color:var(--accent)}.b-v{background:var(--vert-soft);color:var(--vert)}
+.view{display:none;flex-direction:column;gap:18px}.view.on{display:flex}
+
+/* ---------- grille et cartes ---------- */
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.s3{grid-column:span 3}.s4{grid-column:span 4}.s5{grid-column:span 5}.s6{grid-column:span 6}.s7{grid-column:span 7}.s8{grid-column:span 8}.s12{grid-column:span 12}
+.card{background:var(--card);border:1px solid var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.chead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.chead>div:first-child{flex:1;min-width:0}
+.empty{border:1px dashed var(--bord2);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:6px;background:rgba(255,255,255,.01)}
+.seg{display:flex;gap:4px;flex-wrap:wrap}
+.seg button{font-weight:700;font-size:12px;min-height:30px;padding:0 11px;border:1px solid var(--bord);border-radius:9999px;background:none;color:var(--txt2);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--vert-soft);color:var(--vert);border-color:#3B5A22}
+
+/* KPI */
+.kpi{gap:6px}
+.kpi .lab{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--txt2)}
+.kpi .ic{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;background:var(--card2)}.kpi .ic svg{width:16px;height:16px}
+.kpi .val{font-size:26px;line-height:32px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi .row{display:flex;align-items:flex-end;justify-content:space-between;gap:8px}
+svg.spark{width:120px;height:36px;flex:none}
+
+/* graphiques */
+svg.ch{width:100%;display:block;touch-action:none}
+#cxChart{flex:1;min-height:300px}
+svg.ch text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
+.readout{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:4px 12px}
+.readout div{display:flex;flex-direction:column}.readout b{font-variant-numeric:tabular-nums}
+
+/* jauge régime */
+.gauge{display:flex;flex-direction:column;align-items:center;gap:4px}
+.gauge svg{width:220px;max-width:100%;height:122px}
+.states{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%}
+.states div{background:var(--bg);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:2px;border-top:3px solid var(--c)}
+.ribbon{display:flex;gap:1px;height:34px;align-items:stretch}
+.ribbon div{flex:1;display:flex;flex-direction:column-reverse;border-radius:2px;overflow:hidden}
+
+/* chaîne de traitement */
+.pipe{display:flex;align-items:stretch;gap:0;overflow-x:auto;padding:4px 2px 8px;scrollbar-width:thin}
+.node{flex:1 0 92px;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;position:relative;padding:0 4px}
+.node:not(:last-child)::after{content:"";position:absolute;top:27px;left:calc(50% + 30px);right:calc(-50% + 30px);height:2px;background:var(--bord2)}
+.node.done:not(:last-child)::after{background:var(--vert)}
+.ring{width:56px;height:56px;position:relative;display:flex;align-items:center;justify-content:center}
+.ring svg{position:absolute;inset:0;width:56px;height:56px;transform:rotate(-90deg)}
+.ring i{position:relative;font-style:normal;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.node.cur .ring{filter:drop-shadow(0 0 8px rgba(63,160,222,.7))}
+@media (prefers-reduced-motion:no-preference){.node.cur .ring{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{filter:drop-shadow(0 0 14px rgba(63,160,222,.95))}}}
+.node b{font-size:12px;line-height:16px}.node span{font-size:11px;line-height:14px;color:var(--txt3)}
+
+/* tableaux */
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--txt3);text-align:left;padding:0 8px 8px}
+td{padding:9px 8px;border-top:1px solid var(--bord);vertical-align:middle}
+td.r,th.r{text-align:right}
+.tw{overflow-x:auto}
+.coin{display:flex;align-items:center;gap:10px}.coin .av{width:30px;height:30px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:var(--nuit);flex:none}
+
+/* barres de limites */
+.lim{display:flex;flex-direction:column;gap:5px}.lim>div:first-child{display:flex;justify-content:space-between;gap:8px}
+.track{height:8px;border-radius:9999px;background:var(--bg);overflow:hidden}.track i{display:block;height:100%;border-radius:9999px;background:var(--vert)}
+.hbar{display:grid;grid-template-columns:96px minmax(0,1fr) 52px;gap:8px;align-items:center}
+.hbar .track{height:10px}
+
+/* activité */
+.act{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:baseline}
+a.pr{font-size:11px;font-weight:700;color:var(--accent);text-decoration:none;background:var(--accent-soft);border-radius:6px;padding:1px 6px;white-space:nowrap}
+
+/* avancement */
+.pbar{height:8px;border-radius:9999px;background:var(--bg);overflow:hidden}.pbar i{display:block;height:100%;background:var(--vert);border-radius:9999px}
+.big{font-size:34px;line-height:38px;font-weight:800;font-variant-numeric:tabular-nums}
+ul.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.tasks li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start}
+ul.tasks .ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--bord2);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--nuit)}
+ul.tasks li.ok .ck{background:var(--vert);border-color:var(--vert)}ul.tasks li.ok .tt{color:var(--txt2)}
+.epic.cur{border-color:var(--accent)}
+.cols2{columns:2 420px;column-gap:16px}.cols2>.card{break-inside:avoid;margin-bottom:16px}
+
+/* données */
+dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;font-size:13px}dt{color:var(--txt2)}dd{margin:0;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.strip{display:flex;gap:2px;height:28px;align-items:flex-end}.strip i{flex:1;background:var(--up);border-radius:2px}.strip i.w{background:var(--alerte)}
+.ev{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+
+/* plan */
+ol.road{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ol.road li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
+ol.road li::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--bord)}ol.road li:last-child::before{display:none}
+.dot{width:32px;height:32px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--bord2);background:var(--card);color:var(--txt3)}
+li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}li.now .dot{background:var(--accent);border-color:var(--accent);color:#00202F}
+
+/* signaux */
+.vr{display:grid;grid-template-columns:60px minmax(0,1fr) auto;gap:8px 10px;align-items:center}
+.vr .bar{position:relative;height:10px;background:var(--bg);border-radius:9999px}.vr .bar i{position:absolute;top:0;bottom:0;background:var(--accent);border-radius:9999px}
+.vr .bar::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--txt3)}
+
+/* ---------- écrans étroits ---------- */
+@media(max-width:1180px){.s3{grid-column:span 6}.s4,.s5,.s7,.s8{grid-column:span 12}}
+@media(max-width:820px){
+ .app{display:block}
+ .side{position:fixed;z-index:50;bottom:0;left:0;right:0;top:auto;height:auto;flex-direction:row;padding:6px 8px calc(6px + env(safe-area-inset-bottom));border-right:0;border-top:1px solid var(--bord)}
+ .side .logo,.side .next{display:none}
+ nav.menu{flex-direction:row;flex:1;gap:2px}
+ nav.menu a{flex:1;flex-direction:column;gap:2px;justify-content:center;min-height:52px;padding:0 2px;font-size:10px;border-radius:12px}
+ main{padding:16px 14px 96px}
+ .s3,.s6{grid-column:span 12}
+ .grid{gap:12px}
+ .hide-m{display:none}
+}
 </style>
 </head>
 <body>
+<div class="app">
+ <aside class="side">
+  <div class="logo"><svg viewBox="0 0 32 32" fill="none"><path d="M4 24 12 14l6 6 10-14" stroke="#A5D95E" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><circle cx="28" cy="6" r="3" fill="#3FA0DE"/></svg><span>Sawego <em>Quant</em></span></div>
+  <nav class="menu" aria-label="Écrans">
+   <a href="#tableau" data-v="tableau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Tableau</a>
+   <a href="#signaux" data-v="signaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Signaux</a>
+   <a href="#donnees" data-v="donnees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Données</a>
+   <a href="#avancement" data-v="avancement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Avancement</a>
+   <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M5 5h11l-2 3.5L16 12H5"/></svg>Plan</a>
+  </nav>
+  <div class="next" id="nextBox"></div>
+ </aside>
 
-<style>
-.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:56px;padding:32px 24px}
-.aside{max-width:320px;display:flex;flex-direction:column;gap:12px}
-.aside .mk{font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.01em}.aside .mk em{font-style:normal;color:var(--vert)}
-.phone{position:relative;width:390px;height:844px;flex:none;border-radius:56px;border:12px solid #0b0f14;background:var(--bg);overflow:hidden;box-shadow:0 0 0 2px #2a3640,0 30px 80px rgba(0,0,0,.55)}
-.island{position:absolute;z-index:80;top:10px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:9999px;background:#000}
-.screen{position:absolute;inset:0;display:flex;flex-direction:column}
-.sbar{flex:none;height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 8px 34px;font-weight:700;font-size:15px}
-.sbar svg{height:12px}
-.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
-.scroll::-webkit-scrollbar{display:none}
-@media(max-width:900px){.aside{display:none}}
-@media(max-width:600px){.stage{display:block;padding:0;min-height:100%}.phone{width:100%;height:100dvh;border:0;border-radius:0;box-shadow:none}.island,.sbar{display:none}.screen{padding-top:env(safe-area-inset-top)}}
-</style>
+ <main id="main">
+  <header class="top">
+   <div><h1 id="vtitle">Tableau de bord</h1><p class="xs ter" id="vsub"></p></div>
+   <span class="bdg b-v" id="modeBdg"></span>
+   <span class="bdg" id="genBdg"></span>
+  </header>
 
-<div class="stage">
- <div class="aside">
-  <p class="mk">Sawego <em>Quant</em></p>
-  <p class="sec">Console de recherche quantitative, vue telle qu'elle apparaîtra sur un téléphone.</p>
-  <p class="xs ter">L'interface réelle de Medallion n'a jamais été rendue publique. Cette console s'inspire de ce qu'un système de ce type doit surveiller en permanence : régime de marché, signaux, risque et qualité des données. Toutes les valeurs affichées viennent de nos propres calculs.</p>
- </div>
+  <!-- ================= TABLEAU DE BORD ================= -->
+  <section class="view" id="v-tableau">
+   <div class="grid" id="kpis"></div>
 
- <div class="phone">
-  <div class="island" aria-hidden="true"></div>
-  <div class="screen">
-   <div class="sbar" aria-hidden="true"><span id="clock" class="num">9:41</span><svg viewBox="0 0 64 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M27 4a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM30 7a5 5 0 0 1 6 0l-3 3z"/><rect x="44" y="1" width="17" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="46" y="3" width="11" height="6" rx="1.5"/><rect x="62" y="4" width="2" height="4" rx="1"/></svg></div>
-
-<style>
-.apphead{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 20px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--bord)}
-.apphead .t{flex:1}
-.apphead .t small{display:block;font-size:12px;line-height:16px;color:var(--txt3);font-weight:700}
-.live{display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:700;background:var(--alerte-soft);color:var(--alerte)}
-.live::before{content:"";width:7px;height:7px;border-radius:9999px;background:currentColor}
-.body{padding:16px 16px 24px;display:flex;flex-direction:column;gap:14px}
-.card{background:var(--card);border:1px solid var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
-.chead{display:flex;align-items:center;gap:10px}.chead>div{flex:1}
-.bdg{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
-.bdg::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
-.b-s{background:var(--succes-soft);color:var(--succes)}.b-a{background:var(--alerte-soft);color:var(--alerte)}.b-d{background:var(--danger-soft);color:var(--danger)}.b-n{background:var(--card2);color:var(--txt2)}.b-b{background:var(--accent-soft);color:var(--accent)}
-.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--bord);border-radius:9999px;background:var(--bg)}
-.seg button{font:inherit;font-weight:800;font-size:13px;min-height:36px;min-width:52px;padding:0 12px;border:0;border-radius:9999px;background:none;color:var(--txt2);cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--accent);color:#00202F}
-.view{display:none}.view.on{display:flex}
-</style>
-   <div class="apphead">
-    <div class="t"><h1 id="vtitle">Cockpit</h1><small id="vsub">Recherche · aucun capital engagé</small></div>
-    <span class="live" id="liveBadge">Hors marché</span>
+   <div class="grid">
+    <article class="card s8">
+     <div class="chead"><div><h2>Graphique</h2><p class="xs ter" id="cxSub"></p></div><div class="seg" id="cxInst"></div><div class="seg" id="cxRange"></div></div>
+     <svg class="ch" id="cxChart" role="img" aria-label="Bougies et volume"></svg>
+     <div class="readout xs" id="cxInfo"></div>
+    </article>
+    <div class="s4" style="display:flex;flex-direction:column;gap:16px">
+     <article class="card">
+      <div class="chead"><div><h2>Régime de marché</h2><p class="xs ter" id="rgSub"></p></div><div class="seg" id="rgInst"></div></div>
+      <div class="gauge"><svg id="rgGauge" viewBox="0 0 220 122" role="img"></svg></div>
+      <div class="states" id="rgStates"></div>
+      <div><div class="ribbon" id="rgRibbon" aria-hidden="true"></div><div style="display:flex;justify-content:space-between" class="xs ter"><span id="rgFrom"></span><span>90 jours, probabilités filtrées</span><span id="rgTo"></span></div></div>
+     </article>
+     <article class="card" id="labCard"></article>
+    </div>
    </div>
 
-   <div class="scroll" id="scroller">
+   <article class="card">
+    <div class="chead"><div><h2>Chaîne de traitement</h2><p class="xs ter">Des données brutes à l'exécution · état réel du plan de livraison</p></div><span class="bdg b-b" id="pipeCur"></span></div>
+    <div class="pipe" id="pipe"></div>
+   </article>
 
-<style>
-.regime{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
-.regime b{display:block;font-size:40px;line-height:44px;font-weight:800;letter-spacing:-.02em}
-.stackbar{display:flex;height:12px;border-radius:9999px;overflow:hidden;background:var(--card2)}
-.stackbar i{display:block;height:100%}
-.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.legend div{display:flex;flex-direction:column;gap:2px}
-.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--txt2)}
-.legend span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
-.legend b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
-.ribbon{display:flex;gap:1px;height:56px;align-items:stretch}
-.ribbon div{flex:1;display:flex;flex-direction:column-reverse;border-radius:1px;overflow:hidden}
-.ribbon i{display:block}
-.risk{display:flex;flex-direction:column;gap:12px}
-.rk{display:flex;flex-direction:column;gap:6px}
-.rk>div{display:flex;justify-content:space-between;gap:8px}
-.track{height:8px;border-radius:9999px;background:var(--card2);position:relative}
-.track i{position:absolute;left:0;top:0;bottom:0;border-radius:9999px;background:var(--succes)}
-.sys{display:flex;flex-direction:column}
-.sys div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--bord)}
-.sys div:first-child{border-top:0;padding-top:0}
-</style>
-    <section class="view body" id="v-cockpit">
-     <article class="card">
-      <div class="chead"><div><h2>Régime de marché</h2><p class="xs ter" id="rAsOf"></p></div>
-       <div class="seg" role="group" aria-label="Actif"><button type="button" id="r-BTCUSDT" aria-pressed="true">BTC</button><button type="button" id="r-ETHUSDT" aria-pressed="false">ETH</button></div></div>
-      <div class="regime"><div><span class="xs sec">Régime le plus probable</span><b id="rName"></b></div><div style="text-align:right"><span class="xs sec">probabilité</span><b class="num" id="rProb" style="font-size:28px;line-height:44px"></b></div></div>
-      <div class="stackbar" id="rBar" aria-hidden="true"></div>
-      <div class="legend" id="rLegend"></div>
-      <div><p class="xs ter" style="margin-bottom:6px">90 derniers jours, probabilité moyenne par jour</p><div class="ribbon" id="rRibbon" aria-hidden="true"></div><div style="display:flex;justify-content:space-between" class="xs ter"><span id="rFrom"></span><span id="rTo"></span></div></div>
-      <p class="xs sec" id="rNote"></p>
-     </article>
-
-     <article class="card">
-      <div class="chead"><div><h2>Risque</h2><p class="xs ter">Limites actives dès la phase 5</p></div><span class="bdg b-n">0 € engagé</span></div>
-      <div class="risk" id="risk"></div>
-     </article>
-
-     <article class="card">
-      <div class="chead"><div><h2>État du système</h2><p class="xs ter" id="sysSub"></p></div></div>
-      <div class="sys" id="sys"></div>
-     </article>
-    </section>
-
-<style>
-.hyp{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--bord)}
-.hyp:first-child{border-top:0;padding-top:0}
-.hyp>div{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
-svg.ch{display:block;width:100%;height:180px;overflow:visible}
-svg.ch text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
-svg.ch .lab{fill:var(--txt);font-weight:700}
-.vr{display:grid;grid-template-columns:4em minmax(0,1fr) auto;gap:8px 10px;align-items:center}
-.vr .bar{position:relative;height:8px;background:var(--card2);border-radius:9999px}
-.vr .bar i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--accent)}
-.vr .bar::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--txt3)}
-.note{border-radius:12px;background:var(--alerte-soft);color:var(--alerte);padding:10px 14px;font-weight:700;font-size:12px;line-height:18px}
-</style>
-    <section class="view body" id="v-signaux">
-     <div class="seg" role="group" aria-label="Actif" style="align-self:flex-start"><button type="button" id="s-BTCUSDT" aria-pressed="true">BTC</button><button type="button" id="s-ETHUSDT" aria-pressed="false">ETH</button></div>
-     <p class="note">Hypothèses en file d'attente : aucun signal n'est encore validé. Pas de coûts, pas de test hors échantillon.</p>
-     <article class="card"><div class="chead"><div><h2>File des hypothèses</h2><p class="xs ter">Ordre de test proposé pour la phase 2</p></div></div><div id="hyps"></div></article>
-     <article class="card"><div><h2 id="t-hour"></h2><p class="xs ter">Variation moyenne par minute selon l'heure UTC, rapportée à la moyenne (1,0)</p></div><svg class="ch" id="c-hour" role="img" aria-label="Volatilité par heure UTC"></svg></article>
-     <article class="card"><div><h2 id="t-vr"></h2><p class="xs ter">Variance ratio sur 12 mois. Sous 1 : retour à la moyenne. |z| au-delà de 1,96 : significatif.</p></div><div class="vr" id="vr"></div></article>
-     <article class="card"><div><h2 id="t-fund"></h2><p class="xs ter">Funding hebdomadaire moyen, annualisé, en %</p></div><svg class="ch" id="c-fund" role="img" aria-label="Funding hebdomadaire annualisé"></svg></article>
-    </section>
-
-<style>
-dl{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0}
-dt,dd{margin:0;padding:8px 0;border-top:1px solid var(--bord)}
-dt{color:var(--txt2);padding-right:12px}dd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
-dl>:nth-child(-n+2){border-top:0}
-.strip{display:flex;gap:1px;align-items:flex-end;height:28px}
-.strip i{flex:1;border-radius:1px;background:var(--succes);opacity:.8}
-.strip i.w{background:var(--alerte);opacity:1}
-.ev{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums;font-size:13px}
-.ev b.up{color:var(--succes)}.ev b.dn{color:var(--danger)}
-.empty{border:1px dashed var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
-code{font-size:11px;background:var(--bg);border:1px solid var(--bord);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
-</style>
-<style>
-.seg2{display:flex;gap:4px;flex-wrap:wrap}
-.seg2 button{font:inherit;font-weight:700;font-size:12px;min-height:30px;padding:0 10px;border:1px solid var(--bord);border-radius:9999px;background:none;color:var(--txt2);cursor:pointer}
-.seg2 button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
-svg.px{width:100%;height:220px;display:block;touch-action:none;cursor:crosshair}
-svg.px text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
-.pxinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px 12px}
-.pxinfo div{display:flex;flex-direction:column}.pxinfo b{font-variant-numeric:tabular-nums}
-</style>
-    <section class="view body" id="v-donnees">
-     <article class="card" id="pxCard"><div class="chead"><div><h2 id="pxTitle">Prix et volume</h2><p class="xs ter" id="pxSub"></p></div></div>
-      <div class="seg2" id="pxInst"></div><div class="seg2" id="pxRange"></div>
-      <svg class="px" id="pxChart" role="img" aria-label="Cours de clôture et volume"></svg>
-      <div class="pxinfo xs" id="pxInfo"></div>
-      <p class="xs ter">Touchez ou survolez le graphique pour lire une date. Pour la minute près, exportez un CSV lisible dans Excel : <code id="pxCmd"></code></p>
-     </article>
-     <div id="instCards" style="display:flex;flex-direction:column;gap:14px"></div>
-     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>quant data dukascopy</code></p></div>
-    </section>
-
-<style>
-ol.road{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
-ol.road li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
-ol.road li::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--bord)}
-ol.road li:last-child::before{display:none}
-.dot{width:32px;height:32px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--bord);background:var(--card);color:var(--txt3)}
-li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}
-li.now .dot{background:var(--accent);border-color:var(--accent);color:#00202F}
-.step{display:flex;flex-direction:column;gap:4px;padding-top:4px}
-</style>
-<style>
-.pbar{height:8px;border-radius:9999px;background:var(--card2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--vert);border-radius:9999px}
-.big{font-size:32px;line-height:36px;font-weight:800;font-variant-numeric:tabular-nums}
-ul.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-ul.tasks li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start}
-ul.tasks .ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--bord);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--nuit)}
-ul.tasks li.ok .ck{background:var(--vert);border-color:var(--vert)}
-ul.tasks li.ok .tt{color:var(--txt2)}
-a.pr{font-size:11px;font-weight:700;color:var(--accent);text-decoration:none;background:var(--accent-soft);border-radius:6px;padding:1px 6px;white-space:nowrap}
-.epic.cur{border-color:var(--accent)}
-.mg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:baseline}
-</style>
-    <section class="view body" id="v-avancement">
-     <article class="card"><div class="chead"><div><h2>Avancement du développement</h2><p class="xs ter" id="avSub"></p></div><span class="bdg b-b" id="avCur"></span></div>
-      <div style="display:flex;align-items:baseline;gap:8px"><span class="big" id="avPct"></span><span class="sec xs" id="avCount"></span></div>
-      <div class="pbar"><i id="avBar"></i></div>
-      <div id="avEpicsMini" style="display:flex;gap:3px"></div>
-     </article>
-     <div id="avEpics" style="display:flex;flex-direction:column;gap:14px"></div>
-     <article class="card"><div class="chead"><div><h2>Dernières livraisons</h2><p class="xs ter">Pull requests fusionnées dans main</p></div></div><div class="mg xs" id="avMerges"></div></article>
-    </section>
-
-    <section class="view body" id="v-plan">
-     <article class="card"><div class="chead"><div><h2>Six phases verrouillées</h2><p class="xs ter">Aucun euro engagé avant la phase 5</p></div></div><ol class="road" id="road"></ol></article>
-     <p class="xs ter" id="src">Données : archives publiques Binance (data.binance.vision), barres spot de 1 minute et funding des perpétuels USDⓈ-M.</p>
-    </section>
+   <div class="grid">
+    <article class="card s8">
+     <div class="chead"><div><h2>Marchés suivis</h2><p class="xs ter">Dernière clôture des données locales · pas de cotation en direct</p></div></div>
+     <div class="tw"><table><thead><tr><th>Instrument</th><th class="r">Dernier</th><th class="r">24 h</th><th class="r hide-m">30 j</th><th class="hide-m">30 jours</th><th class="r hide-m">Données</th></tr></thead><tbody id="mkts"></tbody></table></div>
+    </article>
+    <article class="card s4" id="riskCard"></article>
    </div>
 
-<style>
-nav.tabs{flex:none;display:flex;gap:2px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--bord)}
-nav.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:14px;color:var(--txt3);text-decoration:none;font-size:11px;font-weight:700;line-height:14px}
-nav.tabs a svg{width:22px;height:22px;flex:none}
-nav.tabs a[aria-current=page]{color:var(--accent);background:var(--accent-soft)}
-.homebar{height:5px;width:134px;border-radius:9999px;background:#fff;opacity:.85;margin:0 auto 8px}
-@media(max-width:600px){.homebar{display:none}}
-</style>
-   <nav class="tabs" aria-label="Écrans">
-    <a href="#cockpit" data-v="cockpit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>Cockpit</a>
-    <a href="#signaux" data-v="signaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Signaux</a>
-    <a href="#donnees" data-v="donnees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Données</a>
-    <a href="#avancement" data-v="avancement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Avancement</a>
-    <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M5 5h11l-2 3.5L16 12H5"/></svg>Plan</a>
-   </nav>
-   <div style="background:var(--card)"><div class="homebar" aria-hidden="true"></div></div>
-  </div>
- </div>
+   <div class="grid">
+    <article class="card s5"><div class="chead"><div><h2>Hypothèses</h2><p class="xs ter">Journal de recherche · une fiche avant chaque test</p></div></div><div class="tw"><table><thead><tr><th>Fiche</th><th class="hide-m">Horizon</th><th class="r">Essais</th><th class="r">Statut</th></tr></thead><tbody id="hypTab"></tbody></table></div></article>
+    <article class="card s3"><div class="chead"><div><h2>Coûts aller-retour</h2><p class="xs ter">Frais + spread + glissement, en pb</p></div></div><div id="costs" style="display:flex;flex-direction:column;gap:10px"></div></article>
+    <article class="card s4"><div class="chead"><div><h2>Activité récente</h2><p class="xs ter">Livraisons fusionnées dans main</p></div></div><div class="act xs" id="act"></div></article>
+   </div>
+  </section>
+
+  <!-- ================= SIGNAUX ================= -->
+  <section class="view" id="v-signaux">
+   <div class="chead"><div><p class="xs ter">Mesures exploratoires sur 12 mois, avant tout test d'hypothèse</p></div><div class="seg" id="sgInst"></div></div>
+   <div class="grid">
+    <article class="card s6"><div><h2>Volatilité par heure UTC</h2><p class="xs ter" id="t-hour"></p></div><svg class="ch" id="c-hour" height="190"></svg></article>
+    <article class="card s6"><div><h2>Variance ratio</h2><p class="xs ter" id="t-vr"></p></div><div class="vr" id="vr"></div><p class="xs ter">Sous 1 : retour à la moyenne. Au-dessus : tendance. z au-delà de ±1,96 : significatif à 5 %.</p></article>
+    <article class="card s12"><div><h2>Funding des perpétuels, annualisé</h2><p class="xs ter" id="t-fund"></p></div><svg class="ch" id="c-fund" height="190"></svg></article>
+   </div>
+  </section>
+
+  <!-- ================= DONNÉES ================= -->
+  <section class="view" id="v-donnees">
+   <article class="card"><div class="chead"><div><h2>Lire une journée précise</h2><p class="xs sec">Sans lecteur Parquet : export CSV qui s'ouvre dans Excel (séparateur « ; », virgule décimale), dans <code>data/exports/</code>.</p></div></div><p class="xs"><code>uv run quant data export BTCUSDT --start 2026-12-15</code> · <code>--end</code> pour une période · <code>--freq 1h</code> ou <code>1d</code> pour agréger.</p></article>
+   <div class="grid" id="instCards"></div>
+   <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">Déposer les ZIP HistData dans <code>data/raw/histdata/</code>, puis <code>uv run quant data histdata</code> et <code>uv run quant qa</code>.</p></div>
+  </section>
+
+  <!-- ================= AVANCEMENT ================= -->
+  <section class="view" id="v-avancement">
+   <article class="card"><div class="chead"><div><h2>Avancement du développement</h2><p class="xs ter" id="avSub"></p></div><span class="bdg b-b" id="avCur"></span></div>
+    <div style="display:flex;align-items:baseline;gap:10px"><span class="big" id="avPct"></span><span class="sec xs" id="avCount"></span></div>
+    <div class="pbar"><i id="avBar"></i></div>
+   </article>
+   <div class="cols2" id="avEpics"></div>
+  </section>
+
+  <!-- ================= PLAN ================= -->
+  <section class="view" id="v-plan">
+   <article class="card" style="max-width:760px"><div class="chead"><div><h2>Six phases verrouillées</h2><p class="xs ter">Aucun euro engagé avant la phase 5</p></div></div><ol class="road" id="road"></ol></article>
+  </section>
+ </main>
 </div>
 
 <script>
 {
 const D = /*DATA*/null;
+const $ = id => document.getElementById(id);
 const nf = (x, d = 0) => new Intl.NumberFormat('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d}).format(x);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const md = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
 const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
-const dt = iso => { const d = new Date(iso); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${d.getUTCHours()} h ${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
-const dshort = s => { const [y, m, d] = s.split('-'); return `${+d} ${MOIS[+m - 1]}`; };
-const mo = ym => { const [y, m] = ym.split('-'); return `${MOIS[+m - 1]} ${y}`; };
+const dshort = s => `${+s.slice(8, 10)} ${MOIS[+s.slice(5, 7) - 1]}`;
+const dlong = s => `${dshort(s)} ${s.slice(0, 4)}`;
+const mo = ym => `${MOIS[+ym.slice(5, 7) - 1]} ${ym.slice(0, 4)}`;
+const dt = iso => { const d = new Date(iso); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${d.getUTCHours()} h UTC`; };
+const pct = (x, d = 0) => nf(x * 100, d) + ' %';
+const sgn = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x) * 100, d) + ' %';
+const px = v => nf(v, v >= 1000 ? 0 : v >= 10 ? 2 : 4);
+const vfmt = v => v >= 1e9 ? nf(v / 1e9, 1) + ' G' : v >= 1e6 ? nf(v / 1e6, 1) + ' M' : v >= 1e3 ? nf(v / 1e3, 1) + ' k' : nf(v, 0);
 const NAME = {BTCUSDT: 'BTC/USDT', ETHUSDT: 'ETH/USDT', EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY'};
+const FULL = {BTCUSDT: 'Bitcoin', ETHUSDT: 'Ethereum', EURUSD: 'Euro / dollar', GBPUSD: 'Livre / dollar', USDJPY: 'Dollar / yen'};
+const AV = {BTCUSDT: ['#F7931A', '₿'], ETHUSDT: ['#9AA8F5', 'Ξ'], EURUSD: ['#3FA0DE', '€'], GBPUSD: ['#A5D95E', '£'], USDJPY: ['#F5A25D', '¥']};
 const COL = {Calme: 'var(--calme)', Actif: 'var(--actif)', Stress: 'var(--stress)'};
+const VENUE = {binance_spot: 'Binance spot', binance_um: 'Binance perpétuels', dukascopy: 'Dukascopy', oanda: 'OANDA', histdata: 'HistData'};
+const P = D.progress, PX = D.prices || {}, RG = Object.fromEntries((D.regimes || []).map(r => [r.instrument, r]));
+const pxSyms = Object.keys(PX), rgSyms = Object.keys(RG);
 const crypto = D.instruments.filter(i => i.type === 'crypto');
 const bars = D.instruments.reduce((s, i) => s + i.bars, 0);
-const pct = (x, d = 0) => nf(x * 100, d) + ' %';
+const prLink = n => P && P.repo ? `<a class="pr" href="${esc(P.repo)}/pull/${n}" target="_blank" rel="noopener">PR ${n}</a>` : `<span class="pr">PR ${n}</span>`;
 
-/* horloge de la barre d'état */
-const tick = () => { const n = new Date(); document.getElementById('clock').textContent = `${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}`; };
-tick(); setInterval(tick, 30000);
-
-/* ---------- cockpit : régime ---------- */
-const RG = Object.fromEntries(D.regimes.map(r => [r.instrument, r]));
-let rCur = 'BTCUSDT';
-function renderRegime() {
- const r = RG[rCur], c = r.current;
- const top = Object.entries(c).reduce((a, b) => b[1] > a[1] ? b : a);
- document.getElementById('rName').textContent = top[0];
- document.getElementById('rName').style.color = COL[top[0]];
- document.getElementById('rProb').textContent = pct(top[1]);
- document.getElementById('rAsOf').textContent = `${NAME[rCur]} · au ${dt(r.as_of)}`;
- document.getElementById('rBar').innerHTML = Object.entries(c).map(([k, v]) => `<i style="width:${v * 100}%;background:${COL[k]}"></i>`).join('');
- document.getElementById('rLegend').innerHTML = r.states.map(s => `<div style="--c:${COL[s.name]}"><span>${esc(s.name)}</span><b>${pct(c[s.name])}</b><p class="xs ter">σ ${nf(s.sd_pct_h, 2)} %/h · ${nf(s.duration_h, 0)} h</p></div>`).join('');
- document.getElementById('rRibbon').innerHTML = r.daily_90.map(d => `<div title="${esc(dshort(d.day))}"><i style="height:${d.calme * 100}%;background:var(--calme)"></i><i style="height:${d.actif * 100}%;background:var(--actif)"></i><i style="height:${d.stress * 100}%;background:var(--stress)"></i></div>`).join('');
- document.getElementById('rFrom').textContent = dshort(r.daily_90[0].day);
- document.getElementById('rTo').textContent = dshort(r.daily_90.at(-1).day);
- const share = r.share_12m;
- document.getElementById('rNote').textContent = `Sur 12 mois : ${pct(share.Calme || 0)} du temps en Calme, ${pct(share.Actif || 0)} en Actif, ${pct(share.Stress || 0)} en Stress. Modèle estimé jusqu'à fin 2025, puis filtré heure par heure sans regarder l'avenir. σ : volatilité horaire du régime ; durée : séjour moyen.`;
+function seg(id, items, get, set, after) {
+ const el = $(id); if (!el) return;
+ el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === get()}">${esc(l)}</button>`).join('');
+ el.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; set(b.dataset.k); for (const x of el.children) x.setAttribute('aria-pressed', String(x.dataset.k === b.dataset.k)); after(); };
 }
-for (const k of ['BTCUSDT', 'ETHUSDT']) document.getElementById('r-' + k).addEventListener('click', () => {
- rCur = k; for (const j of ['BTCUSDT', 'ETHUSDT']) document.getElementById('r-' + j).setAttribute('aria-pressed', String(j === k)); renderRegime();
-});
+function spark(vals, color) {
+ if (!vals || vals.length < 2) return '';
+ const W = 120, H = 36, lo = Math.min(...vals), hi = Math.max(...vals), n = vals.length;
+ const pts = vals.map((v, i) => `${(i * W / (n - 1)).toFixed(1)},${(H - 3 - (v - lo) / (hi - lo || 1) * (H - 6)).toFixed(1)}`);
+ return `<svg class="spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="M0,${H} L${pts.join(' L')} L${W},${H}Z" fill="${color}" opacity=".14"/><path d="M${pts.join(' L')}" fill="none" stroke="${color}" stroke-width="1.6"/></svg>`;
+}
+const last = (s, k = 'c') => s[k][s[k].length - 1];
+function change(sym, hours) { const h = PX[sym].hourly; const n = h.c.length; return n > hours ? h.c[n - 1] / h.c[n - 1 - hours] - 1 : null; }
 
-/* ---------- cockpit : risque et système ---------- */
-const RISK = [['Perte du jour', 0, 2, '%'], ['Perte cumulée', 0, 10, '%'], ['Levier effectif', 0, 3, '×'], ['Risque par trade', 0, 0.5, '%']];
-document.getElementById('risk').innerHTML = RISK.map(r => `<div class="rk"><div><span class="sec">${esc(r[0])}</span><span class="num"><b>${nf(r[1], r[3] === '×' ? 1 : 1)}</b> / ${nf(r[2], r[2] % 1 ? 1 : 0)}${r[3] === '%' ? ' %' : r[3]}</span></div><div class="track"><i style="width:${r[1] / r[2] * 100}%"></i></div></div>`).join('');
-const okCrypto = crypto.every(i => i.status === 'ok');
-const SYS = [
- ['Données crypto', okCrypto ? ['b-s', `${nf(bars / 1e6, 2)} M barres`] : ['b-a', 'À revoir']],
- ['Données forex', D.pending.length ? ['b-d', 'Bloqué'] : ['b-s', 'Chargé']],
- ['Régimes de marché', ['b-s', 'Walk-forward']],
- ['Coûts de transaction', ['b-s', 'Modélisés']],
- ['Signaux validés', ['b-n', '0 sur 3 en file']],
- ['Exécution', ['b-n', 'Phase 5']],
-];
-document.getElementById('sys').innerHTML = SYS.map(s => `<div><span>${esc(s[0])}</span><span class="bdg ${s[1][0]}">${esc(s[1][1])}</span></div>`).join('');
-document.getElementById('sysSub').textContent = `Mis à jour le ${D.generated}`;
+/* ---------- en-tête ---------- */
+$('modeBdg').textContent = D.risk ? `Mode ${D.risk.mode === 'paper' ? 'papier' : D.risk.mode} · 0 € engagé` : 'Recherche';
+$('genBdg').textContent = `Mis à jour le ${D.generated}`;
+
+/* ---------- prochaine étape (barre latérale) ---------- */
+if (P) {
+ const cur = P.epics.find(e => e.id === P.current), nxt = cur && cur.tasks.find(t => !t.done);
+ const pc = P.total ? P.done / P.total : 0, R = 22, C = 2 * Math.PI * R;
+ $('nextBox').innerHTML = `<span class="k">Prochaine étape</span><h3>${cur ? esc(cur.id) + ' · ' + md(cur.title) : 'Plan terminé'}</h3>${nxt ? `<p class="xs sec"><b>${esc(nxt.id)}</b> ${md(nxt.title)}</p>` : ''}
+ <div style="display:flex;align-items:center;gap:10px"><svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="${R}" fill="none" stroke="var(--bg)" stroke-width="6"/><circle cx="26" cy="26" r="${R}" fill="none" stroke="var(--vert)" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C * pc} ${C}" transform="rotate(-90 26 26)"/></svg><div><b class="num">${pct(pc)}</b><p class="xs ter">${P.done} tâches sur ${P.total}</p></div></div>
+ <a href="#avancement" class="xs" style="font-weight:700">Voir l'avancement →</a>`;
+} else $('nextBox').hidden = true;
+
+/* ---------- KPI ---------- */
+const kpis = [];
+for (const s of pxSyms.slice(0, 2)) {
+ const h = PX[s].hourly, ch = change(s, 24);
+ kpis.push(['<path d="M4 17l5-5 4 4 7-8"/>', NAME[s] || s, px(last(h)), ch == null ? '' : `<span class="${ch >= 0 ? 'up' : 'dn'}">${sgn(ch)}</span> <span class="ter">24 h</span>`, spark(h.c.slice(-24 * 14), ch >= 0 ? 'var(--up)' : 'var(--dn)'), `Au ${dt(h.t.at(-1) + ':00Z')}`]);
+}
+const rg0 = RG.BTCUSDT || RG[rgSyms[0]];
+if (rg0) {
+ const top = Object.entries(rg0.current).reduce((a, b) => b[1] > a[1] ? b : a);
+ kpis.push(['<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>', `Régime ${NAME[rg0.instrument]}`, `<span style="color:${COL[top[0]]}">${esc(top[0])}</span>`, `${pct(top[1])} <span class="ter">de probabilité</span>`, spark(rg0.daily_90.map(d => d.stress), 'var(--stress)'), 'Courbe : probabilité de Stress, 90 jours']);
+}
+const minCov = crypto.length ? Math.min(...crypto.map(i => i.coverage)) : 0;
+const ready = D.instruments.filter(i => i.status === 'ok').length, nInst = D.instruments.length + D.pending.length;
+kpis.push(['<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/>', 'Qualité des données', pct(minCov, 3), `<span class="ter">${ready} instruments prêts sur ${nInst} · ${nf(bars / 1e6, 1)} M barres</span>`, '', 'Couverture minimale des barres de 1 minute']);
+$('kpis').innerHTML = kpis.map(k => `<article class="card kpi s3"><div class="lab"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">${k[0]}</svg></span>${esc(k[1])}</div><div class="row"><div><div class="val">${k[2]}</div><div class="xs">${k[3]}</div></div>${k[4]}</div><p class="xs ter">${esc(k[5])}</p></article>`).join('');
+
+/* ---------- graphique en bougies ---------- */
+let cxSym = pxSyms[0], cxRange = '3m', cxSel = null;
+const RANGES = [['30j', '30 j'], ['3m', '3 mois'], ['1a', '1 an'], ['tout', 'Tout']];
+function agg(s, k) {
+ if (k <= 1) return s; const o = {t: [], o: [], h: [], l: [], c: [], v: []};
+ for (let i = 0; i < s.c.length; i += k) { const j = Math.min(s.c.length, i + k); o.t.push(s.t[i]); o.o.push(s.o[i]); o.c.push(s.c[j - 1]); o.h.push(Math.max(...s.h.slice(i, j))); o.l.push(Math.min(...s.l.slice(i, j))); o.v.push(s.v.slice(i, j).reduce((a, b) => a + b, 0)); }
+ return o;
+}
+function cxSeries() {
+ const p = PX[cxSym]; const cut = (s, n) => Object.fromEntries(Object.entries(s).map(([a, b]) => [a, b.slice(-n)]));
+ if (cxRange === '30j') return [agg(p.hourly, 4), 'Bougies de 4 h, 30 derniers jours'];
+ if (cxRange === '3m') return [cut(p.daily, 90), 'Bougies journalières, 90 jours'];
+ if (cxRange === '1a') return [agg(cut(p.daily, 364), 2), 'Bougies de 2 jours, 1 an'];
+ return [agg(p.daily, 7), 'Bougies hebdomadaires, tout l’historique'];
+}
+function renderChart() {
+ const svg = $('cxChart'); if (!cxSym) { svg.closest('.card').hidden = true; return; }
+ const [s, label] = cxSeries(), n = s.c.length, W = svg.clientWidth || 640, H = Math.max(300, svg.clientHeight || 300), L = 8, R = 58, T = 10, VH = 46, B = 22, PH = H - T - B - VH - 10;
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+ const lo = Math.min(...s.l), hi = Math.max(...s.h), vmax = Math.max(...s.v) || 1, step = (W - L - R) / n, bw = Math.max(1, step * .64);
+ const X = i => L + (i + .5) * step, Y = v => T + (1 - (v - lo) / (hi - lo || 1)) * PH, vb = T + PH + 10 + VH;
+ let g = [0, .25, .5, .75, 1].map(f => { const v = lo + f * (hi - lo); return `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--bord)" stroke-dasharray="2 4"/><text x="${W - R + 6}" y="${Y(v) + 4}">${esc(px(v))}</text>`; }).join('');
+ const ma = s.c.map((_, i) => i < 19 ? null : s.c.slice(i - 19, i + 1).reduce((a, b) => a + b, 0) / 20);
+ for (let i = 0; i < n; i++) { const up = s.c[i] >= s.o[i], col = up ? 'var(--up)' : 'var(--dn)', y1 = Y(Math.max(s.o[i], s.c[i])), y2 = Y(Math.min(s.o[i], s.c[i]));
+  g += `<line x1="${X(i).toFixed(1)}" x2="${X(i).toFixed(1)}" y1="${Y(s.h[i]).toFixed(1)}" y2="${Y(s.l[i]).toFixed(1)}" stroke="${col}"/><rect x="${(X(i) - bw / 2).toFixed(1)}" y="${y1.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1, y2 - y1).toFixed(1)}" fill="${col}"/>`;
+  g += `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${(vb - s.v[i] / vmax * VH).toFixed(1)}" width="${bw.toFixed(1)}" height="${(s.v[i] / vmax * VH).toFixed(1)}" fill="${up ? 'var(--up)' : 'var(--dn)'}" opacity=".35"/>`; }
+ const mp = ma.map((v, i) => v == null ? '' : `${ma[i - 1] == null ? 'M' : 'L'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+ if (mp) g += `<path d="${mp}" fill="none" stroke="var(--accent)" stroke-width="1.4" opacity=".9"/>`;
+ const lc = s.c[n - 1]; g += `<line x1="${L}" x2="${W - R}" y1="${Y(lc)}" y2="${Y(lc)}" stroke="var(--vert)" stroke-dasharray="3 3" opacity=".6"/><rect x="${W - R + 2}" y="${Y(lc) - 10}" width="${R - 4}" height="20" rx="5" fill="var(--vert)"/><text x="${W - R + 6}" y="${Y(lc) + 4}" style="fill:var(--nuit);font-weight:800">${esc(px(lc))}</text>`;
+ const xl = i => cxRange === 'tout' ? s.t[i].slice(0, 4) : dshort(s.t[i]);
+ [...new Set([0, 1, 2, 3, 4].map(k => Math.round(k * (n - 1) / 4)))].forEach((i, k) => { g += `<text x="${X(i)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === 4 ? 'end' : 'middle'}">${esc(xl(i))}</text>`; });
+ g += `<line id="cxCur" y1="${T}" y2="${vb}" stroke="var(--txt3)" stroke-dasharray="3 3"/>`;
+ svg.innerHTML = g;
+ const sel = i => { const c = $('cxCur'); c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); const ch = s.c[i] / s.o[i] - 1;
+  $('cxInfo').innerHTML = [['Période', s.t[i].length > 10 ? `${dshort(s.t[i])}, ${+s.t[i].slice(11, 13)} h` : dlong(s.t[i])], ['Ouverture', px(s.o[i])], ['Plus haut', px(s.h[i])], ['Plus bas', px(s.l[i])], ['Clôture', px(s.c[i])], ['Variation', sgn(ch)], ['Volume', vfmt(s.v[i])]].map(r => `<div><span class="ter">${r[0]}</span><b class="${r[0] === 'Variation' ? (ch >= 0 ? 'up' : 'dn') : ''}">${esc(r[1])}</b></div>`).join(''); cxSel = i; };
+ sel(cxSel != null && cxSel < n ? cxSel : n - 1);
+ const mv = ev => { const r = svg.getBoundingClientRect(); sel(Math.max(0, Math.min(n - 1, Math.floor(((ev.clientX - r.left) * W / r.width - L) / step)))); };
+ svg.onpointermove = mv; svg.onpointerdown = mv;
+ $('cxSub').textContent = `${NAME[cxSym] || cxSym} · ${label} · moyenne mobile 20 en bleu`;
+}
+seg('cxInst', pxSyms.map(k => [k, NAME[k] || k]), () => cxSym, k => { cxSym = k; cxSel = null; }, renderChart);
+seg('cxRange', RANGES, () => cxRange, k => { cxRange = k; cxSel = null; }, renderChart);
+
+/* ---------- régime ---------- */
+let rgSym = RG.BTCUSDT ? 'BTCUSDT' : rgSyms[0];
+function renderRegime() {
+ const r = RG[rgSym]; if (!r) { $('rgGauge').closest('.card').hidden = true; return; }
+ const c = r.current, top = Object.entries(c).reduce((a, b) => b[1] > a[1] ? b : a);
+ const arc = (a0, a1, rad) => { const p = a => [110 + rad * Math.cos(Math.PI * (1 - a)), 112 - rad * Math.sin(Math.PI * (1 - a))]; const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(1)} ${y0.toFixed(1)} A${rad} ${rad} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`; };
+ let a = 0, g = `<path d="${arc(0, 1, 92)}" stroke="var(--bg)" stroke-width="16" fill="none" stroke-linecap="round"/>`;
+ for (const st of r.states) { const v = c[st.name] || 0; if (v > .01) g += `<path d="${arc(a + .005, a + v - .005, 92)}" stroke="${COL[st.name]}" stroke-width="16" fill="none"/>`; a += v; }
+ g += `<text x="110" y="92" text-anchor="middle" style="font:800 30px Poppins,system-ui;fill:var(--txt)">${esc(pct(top[1]))}</text><text x="110" y="114" text-anchor="middle" style="font:800 14px Poppins,system-ui;fill:${COL[top[0]]}">${esc(top[0])}</text>`;
+ $('rgGauge').innerHTML = g; $('rgGauge').setAttribute('aria-label', `Régime ${top[0]} à ${pct(top[1])}`);
+ $('rgStates').innerHTML = r.states.map(st => `<div style="--c:${COL[st.name]}"><span class="xs sec">${esc(st.name)}</span><b class="num">${pct(c[st.name] || 0)}</b><span class="xs ter">σ ${nf(st.sd_pct_h, 2)} %/h · ${nf(st.duration_h, 0)} h</span></div>`).join('');
+ $('rgRibbon').innerHTML = r.daily_90.map(d => `<div title="${esc(dshort(d.day))}"><i style="height:${d.calme * 100}%;background:var(--calme)"></i><i style="height:${d.actif * 100}%;background:var(--actif)"></i><i style="height:${d.stress * 100}%;background:var(--stress)"></i></div>`).join('');
+ $('rgFrom').textContent = dshort(r.daily_90[0].day); $('rgTo').textContent = dshort(r.daily_90.at(-1).day);
+ $('rgSub').textContent = `Modèle de Markov caché · au ${dt(r.as_of)}`;
+}
+seg('rgInst', rgSyms.map(k => [k, (NAME[k] || k).split('/')[0]]), () => rgSym, k => { rgSym = k; }, renderRegime);
+
+/* ---------- laboratoire ---------- */
+{
+ const T = D.trials || {n: 0, best: [], by_hypothesis: {}}, H = D.hypotheses || [];
+ const st = s => H.filter(h => h.statut === s).length;
+ const best = T.best[0];
+ $('labCard').innerHTML = `<div class="chead"><div><h2>Laboratoire</h2><p class="xs ter">Registre des essais, jamais effacé</p></div><span class="bdg ${T.n ? 'b-b' : ''}">${T.n} essai${T.n > 1 ? 's' : ''}</span></div>
+ <dl><dt>Hypothèses en brouillon</dt><dd>${st('brouillon')}</dd><dt>Validées · abandonnées</dt><dd>${st('validee')} · ${st('abandonnee')}</dd><dt>Meilleur Sharpe déflaté</dt><dd>${best ? nf(best.dsr, 3) + ' (' + esc(best.hypothesis_id) + ')' : '—'}</dd><dt>Sharpe net associé</dt><dd>${best ? nf(best.sharpe_net, 2) : '—'}</dd></dl>
+ <p class="xs ter">Validation : Sharpe déflaté ≥ 0,95 et au moins 300 trades, hors échantillon. ${T.n ? '' : 'Aucun test lancé : le walk-forward purgé (T-3.4) arrive d’abord.'}</p>`;
+}
+
+/* ---------- chaîne de traitement ---------- */
+{
+ const task = id => P && P.epics.flatMap(e => e.tasks).find(t => t.id === id);
+ const frac = ids => { const ts = ids.map(task).filter(Boolean); return ts.length ? ts.filter(t => t.done).length / ts.length : 0; };
+ const N = [['Données', 'Binance, forex', ['T-1.1', 'T-1.2', 'T-1.3', 'T-1.4']], ['Qualité', 'qa, trous, pics', ['T-0.2']], ['Coûts', 'frais, spread', ['T-1.5']], ['Features', 'causales, cache', ['T-2.1', 'T-2.2']], ['Étiquettes', 'triple barrière', ['T-2.3']], ['Régimes', 'HMM walk-forward', ['T-2.4']], ['Laboratoire', 'journal, DSR', ['T-3.1', 'T-3.2', 'T-3.3', 'T-3.4', 'T-3.5', 'T-3.6']], ['Backtest', 'vectorisé, événementiel', ['T-4.1', 'T-4.2', 'T-4.3']], ['Signaux', 'H-001 à H-00n', ['T-5.1', 'T-5.2', 'T-5.3', 'T-5.4']], ['Modèle & risque', 'combinaison, limites', ['T-6.1', 'T-6.2', 'T-6.3', 'T-6.4']], ['Paper trading', 'testnet', ['T-7.1', 'T-7.2', 'T-7.3', 'T-7.4', 'T-7.5']], ['Réel', 'paliers 1 000 → 5 000 €', ['T-8.1', 'T-8.2']]];
+ const fr = N.map(n => frac(n[2])), cur = fr.findIndex(f => f < 1);
+ const R = 24, C = 2 * Math.PI * R;
+ $('pipe').innerHTML = N.map((n, i) => { const f = fr[i], cls = f >= 1 ? 'done' : i === cur ? 'cur' : '';
+  const col = f >= 1 ? 'var(--vert)' : i === cur ? 'var(--accent)' : 'var(--muted)';
+  return `<div class="node ${cls}"><div class="ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="${R}" fill="var(--bg)" stroke="var(--bord)" stroke-width="4"/><circle cx="28" cy="28" r="${R}" fill="none" stroke="${col}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${C * f} ${C}"/></svg><i style="color:${f >= 1 ? 'var(--vert)' : 'var(--txt2)'}">${f >= 1 ? '✓' : pct(f)}</i></div><b>${esc(n[0])}</b><span>${esc(n[1])}</span></div>`; }).join('');
+ $('pipeCur').textContent = cur >= 0 ? `Étape en cours : ${N[cur][0]}` : 'Chaîne complète';
+}
+
+/* ---------- marchés ---------- */
+{
+ const STAT = {ok: ['b-s', 'Prêt'], attention: ['b-a', 'À surveiller'], bloquant: ['b-d', 'Bloquant']};
+ const all = [...D.instruments.filter(i => !i.instrument.endsWith('-PERP')).map(i => i.instrument), ...D.pending];
+ $('mkts').innerHTML = all.map(sym => { const p = PX[sym], q = D.instruments.find(i => i.instrument === sym), av = AV[sym] || ['#7E9AAB', '?'];
+  const coin = `<div class="coin"><span class="av" style="background:${av[0]}">${av[1]}</span><div><b>${esc(FULL[sym] || sym)}</b><div class="xs ter">${esc(NAME[sym] || sym)}<span class="hide-m">${p ? ' · ' + esc(VENUE[p.venue] || p.venue) : ''}</span></div></div></div>`;
+  if (!p) return `<tr><td>${coin}</td><td class="r ter">—</td><td class="r ter">—</td><td class="r ter hide-m">—</td><td class="hide-m xs ter">En attente de données</td><td class="r hide-m"><span class="bdg b-a">En attente</span></td></tr>`;
+  const c24 = change(sym, 24), c30 = p.daily.c.length > 30 ? last(p.daily) / p.daily.c.at(-31) - 1 : null, s = q ? STAT[q.status] : ['', '—'];
+  const cell = (v, extra = '') => v == null ? `<td class="r ter ${extra}">—</td>` : `<td class="r num ${extra} ${v >= 0 ? 'up' : 'dn'}">${sgn(v)}</td>`;
+  return `<tr><td>${coin}</td><td class="r num"><b>${px(last(p.daily))}</b></td>${cell(c24)}${cell(c30, 'hide-m')}<td class="hide-m">${spark(p.daily.c.slice(-30), c30 >= 0 ? 'var(--up)' : 'var(--dn)')}</td><td class="r hide-m"><span class="bdg ${s[0]}">${s[1]}</span></td></tr>`; }).join('');
+}
+
+/* ---------- risque et capital ---------- */
+if (D.risk) {
+ const r = D.risk, L = [['Perte du jour', 0, r.daily_loss_limit * 100, '%'], ['Perte cumulée avant retour en papier', 0, r.drawdown_to_paper * 100, '%'], ['Levier effectif', 0, r.max_leverage, '×'], ['Risque par trade (maximum)', 0, r.risk_per_trade * 100, '%']];
+ const tier = r.capital_tiers_eur.indexOf(r.capital_cap_eur) + 1;
+ $('riskCard').innerHTML = `<div class="chead"><div><h2>Risque et capital</h2><p class="xs ter">Limites de config/risk.yaml</p></div><span class="bdg b-v">Papier</span></div>
+ <div class="empty"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="xs sec">Capital engagé</span><b class="num" style="font-size:20px">0 € <span class="ter xs">/ ${nf(r.capital_cap_eur)} €</span></b></div><p class="xs ter">Palier ${tier} sur ${r.capital_tiers_eur.length} (${r.capital_tiers_eur.map(x => nf(x)).join(' → ')} €). Aucune position : le paper trading démarre à l’EPIC-7.</p></div>
+ ${L.map(l => `<div class="lim"><div><span class="xs sec">${esc(l[0])}</span><span class="xs num"><b>${nf(l[1], 1)}</b> / ${nf(l[2], l[2] % 1 ? 1 : 0)}${l[3] === '%' ? ' %' : l[3]}</span></div><div class="track"><i style="width:${l[1] / l[2] * 100}%"></i></div></div>`).join('')}`;
+} else $('riskCard').hidden = true;
+
+/* ---------- hypothèses, coûts, activité ---------- */
+{
+ const T = D.trials || {by_hypothesis: {}}, ST = {brouillon: ['b-b', 'Brouillon'], validee: ['b-s', 'Validée'], abandonnee: ['b-d', 'Abandonnée'], invalide: ['b-a', 'Fiche invalide']};
+ const hz = m => m == null ? '—' : m < 60 ? `${m} min` : `${nf(m / 60, m % 60 ? 1 : 0)} h`;
+ $('hypTab').innerHTML = (D.hypotheses || []).map(h => `<tr><td><b>${esc(h.id)}</b> <span class="xs sec">${esc(h.titre)}</span></td><td class="hide-m xs">${hz(h.horizon_min)}</td><td class="r num">${T.by_hypothesis[h.id] || 0}</td><td class="r"><span class="bdg ${ST[h.statut][0]}">${ST[h.statut][1]}</span></td></tr>`).join('') || '<tr><td colspan="4" class="xs ter">Aucune fiche dans research/hypotheses.</td></tr>';
+ const C = D.costs || [], cmax = Math.max(1, ...C.map(c => c.taker_rt_bp));
+ $('costs').innerHTML = C.map(c => `<div class="hbar xs"><span class="sec">${esc(VENUE[c.venue] || c.venue)}</span><div class="track"><i style="width:${c.taker_rt_bp / cmax * 100}%;background:var(--alerte)"></i></div><b class="num" style="text-align:right">${nf(c.taker_rt_bp, 1)}</b></div>`).join('') + '<p class="xs ter">Ordre au marché (taker). Les signaux à forte rotation doivent rapporter plus que ce coût.</p>';
+ $('act').innerHTML = P && P.merges.length ? P.merges.slice(0, 8).map(m => `<span class="ter num">${esc(dshort(m.date))}</span><span>${prLink(m.pr)} ${md(m.title)}</span>`).join('') : '<span class="ter">Aucune fusion trouvée.</span><span></span>';
+}
 
 /* ---------- signaux ---------- */
-const ex = Object.fromEntries(D.explore.map(e => [e.instrument, e]));
-const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+const EX = Object.fromEntries((D.explore || []).map(e => [e.instrument, e]));
+let sgSym = Object.keys(EX)[0];
 function draw(svg, o) {
- const W = svg.clientWidth || 320, H = 180, L = 34, R = 6, T = 14, B = 24;
+ const W = svg.clientWidth || 480, H = +svg.getAttribute('height') || 190, L = 38, R = 8, T = 14, B = 24;
  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
  const n = o.values.length, X = i => L + (o.bars ? i + .5 : i) * (W - L - R) / (o.bars ? n : n - 1), Y = v => T + (1 - (v - o.min) / (o.max - o.min)) * (H - T - B);
  let s = o.ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--bord)"/><text x="${L - 5}" y="${Y(t) + 4}" text-anchor="end">${esc(o.fmt(t))}</text>`).join('');
  if (o.ref != null) s += `<line x1="${L}" x2="${W - R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--txt3)" stroke-dasharray="4 4"/>`;
- if (o.bars) { const bw = Math.max(2, (W - L - R) / n - 2); s += o.values.map((v, i) => `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Y(0) - Y(v)}" rx="1.5" fill="${i === o.hi ? 'var(--accent)' : 'var(--muted)'}"><title>${esc(o.labels[i])} : ${esc(o.fmt(v))}</title></rect>`).join(''); }
- else { s += `<path d="${o.values.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
-  if (o.hi != null) s += `<circle cx="${X(o.hi)}" cy="${Y(o.values[o.hi])}" r="3.5" fill="var(--accent)"/><text class="lab" x="${Math.min(X(o.hi) + 7, W - 95)}" y="${Math.max(Y(o.values[o.hi]) - 7, 11)}">${esc(o.hiLabel)}</text>`; }
+ if (o.bars) { const bw = Math.max(2, (W - L - R) / n - 3); s += o.values.map((v, i) => `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Y(0) - Y(v)}" rx="2" fill="${i === o.hi ? 'var(--vert)' : 'var(--muted)'}"><title>${esc(o.labels[i])} : ${esc(o.fmt(v))}</title></rect>`).join(''); }
+ else s += `<path d="${o.values.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
  s += o.xticks.map(i => `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(o.labels[i])}</text>`).join('');
  svg.innerHTML = s;
 }
-let sCur = 'BTCUSDT';
 function renderSignaux() {
- const e = ex[sCur], nm = NAME[sCur];
+ const e = EX[sgSym]; if (!e) return; const nm = NAME[sgSym];
  const hv = e.hour_vol_ratio, hi = hv.reduce((a, c, i) => c.ratio > hv[a].ratio ? i : a, 0), lo = hv.reduce((a, c, i) => c.ratio < hv[a].ratio ? i : a, 0);
- const vr = e.variance_ratio_12m, v4 = vr.at(-1), f = e.funding;
- const H = [
-  ['Saisonnalité horaire', `Pic à ${hv[hi].hour} h UTC (${nf(hv[hi].ratio, 2)}×), creux à ${hv[lo].hour} h UTC (${nf(hv[lo].ratio, 2)}×).`, 'Brique 3'],
-  ['Retour à la moyenne sur 4 h', `Variance ratio ${nf(v4.vr, 3)}, z = ${nf(v4.z, 2)} : à la limite du seuil de 5 %.`, 'Brique 3'],
-  ['Funding extrême', `Positif ${pct(f.share_positive)} du temps ; ${f.extremes_over_0_05pct} paiements au-delà de 0,05 %.`, 'Famille funding'],
- ];
- document.getElementById('hyps').innerHTML = H.map((h, i) => `<div class="hyp"><div><h3>${i + 1}. ${esc(h[0])}</h3><span class="bdg b-n">En file</span></div><p class="xs sec">${esc(h[1])}</p><p class="xs ter">${esc(h[2])} · IC hors échantillon : à mesurer</p></div>`).join('');
- document.getElementById('t-hour').textContent = `${nm} : pic à ${hv[hi].hour} h UTC, ${nf(hv[hi].ratio, 2)}× la moyenne`;
- draw(document.getElementById('c-hour'), {bars: true, values: hv.map(h => h.ratio), labels: hv.map(h => `${h.hour} h`), min: 0, max: Math.ceil(Math.max(...hv.map(h => h.ratio)) * 5) / 5, ref: 1, ticks: [0, .5, 1, 1.5], fmt: v => nf(v, 1), hi, xticks: [0, 6, 12, 18, 23]});
- const sig = Math.max(...vr.map(v => Math.abs(v.z))) > 2.5;
- document.getElementById('t-vr').textContent = `${nm} : léger retour à la moyenne, ${sig ? 'significatif' : 'à la limite du seuil'}`;
- const dev = Math.max(.1, ...vr.map(v => Math.abs(1 - v.vr)));
- document.getElementById('vr').innerHTML = vr.map(v => { const w = Math.abs(v.vr - 1) / dev * 50; return `<span class="sec xs">${v.q < 60 ? v.q + ' min' : v.q / 60 + ' h'}</span><span class="bar"><i style="left:${v.vr < 1 ? 50 - w : 50}%;width:${w}%"></i></span><span class="num xs"><b>${nf(v.vr, 3)}</b> <span class="bdg ${Math.abs(v.z) > 1.96 ? 'b-a' : 'b-n'}">z ${nf(v.z, 2)}</span></span>`; }).join('');
- const fw = f.weekly_annual_pct, fv = fw.map(w => w.pct), fmax = Math.ceil(Math.max(...fv) / 10) * 10, fmin = Math.floor(Math.min(0, ...fv) / 10) * 10, fhi = fv.indexOf(Math.max(...fv));
- document.getElementById('t-fund').textContent = `${nm} : ${nf(f.mean_annual_pct, 1)} % par an en moyenne`;
- draw(document.getElementById('c-fund'), {values: fv, labels: fw.map(w => w.week.slice(0, 4)), min: fmin, max: fmax, ref: 0, ticks: [...new Set([fmin, 0, fmax])], fmt: v => nf(v, 0) + ' %', hi: fhi, hiLabel: `${nf(fv[fhi], 0)} % (${fw[fhi].week.slice(0, 7)})`, xticks: fw.map((w, i) => [w.week.slice(0, 4), i]).filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0]).map(p => p[1])});
+ $('t-hour').textContent = `${nm} : pic à ${hv[hi].hour} h UTC (${nf(hv[hi].ratio, 2)}× la moyenne), creux à ${hv[lo].hour} h UTC`;
+ draw($('c-hour'), {bars: true, values: hv.map(h => h.ratio), labels: hv.map(h => `${h.hour} h`), min: 0, max: Math.ceil(Math.max(...hv.map(h => h.ratio)) * 5) / 5, ref: 1, ticks: [0, .5, 1, 1.5], fmt: v => nf(v, 1), hi, xticks: [0, 6, 12, 18, 23]});
+ const vr = e.variance_ratio_12m, dev = Math.max(.1, ...vr.map(v => Math.abs(1 - v.vr)));
+ $('t-vr').textContent = `${nm} : ${Math.max(...vr.map(v => Math.abs(v.z))) > 1.96 ? 'retour à la moyenne significatif sur au moins un horizon' : 'aucun écart significatif'}`;
+ $('vr').innerHTML = vr.map(v => { const w = Math.abs(v.vr - 1) / dev * 50; return `<span class="sec xs">${v.q < 60 ? v.q + ' min' : v.q / 60 + ' h'}</span><span class="bar"><i style="left:${v.vr < 1 ? 50 - w : 50}%;width:${w}%"></i></span><span class="num xs"><b>${nf(v.vr, 3)}</b> <span class="bdg ${Math.abs(v.z) > 1.96 ? 'b-a' : ''}">z ${nf(v.z, 2)}</span></span>`; }).join('');
+ const f = e.funding, fw = f.weekly_annual_pct, fv = fw.map(w => w.pct), fmax = Math.ceil(Math.max(...fv) / 10) * 10, fmin = Math.floor(Math.min(0, ...fv) / 10) * 10;
+ $('t-fund').textContent = `${nm} : ${nf(f.mean_annual_pct, 1)} % par an en moyenne, positif ${pct(f.share_positive)} du temps, ${f.extremes_over_0_05pct} paiements au-delà de 0,05 %`;
+ draw($('c-fund'), {values: fv, labels: fw.map(w => w.week.slice(0, 4)), min: fmin, max: fmax, ref: 0, ticks: [...new Set([fmin, 0, fmax])], fmt: v => nf(v, 0) + ' %', xticks: fw.map((w, i) => [w.week.slice(0, 4), i]).filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0]).map(p => p[1])});
 }
-for (const k of ['BTCUSDT', 'ETHUSDT']) document.getElementById('s-' + k).addEventListener('click', () => {
- sCur = k; for (const j of ['BTCUSDT', 'ETHUSDT']) document.getElementById('s-' + j).setAttribute('aria-pressed', String(j === k)); renderSignaux();
-});
+seg('sgInst', Object.keys(EX).map(k => [k, NAME[k] || k]), () => sgSym, k => { sgSym = k; }, renderSignaux);
 
 /* ---------- données ---------- */
-const STAT = {ok: ['b-s', 'Prêt'], attention: ['b-a', 'À surveiller'], bloquant: ['b-d', 'Bloquant']};
-document.getElementById('instCards').innerHTML = D.instruments.map(i => {
- const s = STAT[i.status], mc = Object.entries(i.monthly_coverage || {}), worst = mc.reduce((a, c) => c[1] < a[1] ? c : a, mc[0]);
- const fund = D.funding_checks.find(f => f.instrument === i.instrument);
- return `<article class="card"><div class="chead"><div><h2>${esc(NAME[i.instrument] || i.instrument)}</h2><p class="xs ter">${esc(mo(i.first.slice(0, 7)))} → ${esc(mo(i.last.slice(0, 7)))}</p></div><span class="bdg ${s[0]}">${s[1]}</span></div>
- <dl><dt>Barres de 1 minute</dt><dd>${nf(i.bars)}</dd><dt>Couverture</dt><dd>${nf(i.coverage * 100, 4)} %</dd><dt>Trous</dt><dd>${i.gap_episodes} · ${nf(i.missing_minutes)} min</dd><dt>Doublons · erreurs OHLC</dt><dd>${i.duplicates} · ${i.ohlc_errors}</dd><dt>Pics suspects</dt><dd>${i.suspect_spikes}</dd>${fund ? `<dt>Paiements de funding</dt><dd>${nf(fund.payments)}</dd>` : ''}</dl>
- <div><p class="xs ter">Couverture mensuelle · minimum ${esc(mo(worst[0]))} : ${nf(worst[1] * 100, 3)} %</p><div class="strip" aria-hidden="true">${mc.map(([m, v]) => `<i class="${v < .9999 ? 'w' : ''}" style="height:${Math.max(25, 100 - (1 - v) * 20000)}%"></i>`).join('')}</div></div>
- <div style="display:flex;flex-direction:column;gap:6px"><h3>Plus forts mouvements en 1 minute</h3>${i.extreme_top.slice(0, 3).map(e => `<div class="ev"><span class="sec">${esc(dt(e.ts))}</span><b class="${e.ret_pct > 0 ? 'up' : 'dn'}">${e.ret_pct > 0 ? '+' : '−'}${nf(Math.abs(e.ret_pct), 2)} %</b></div>`).join('')}</div></article>`;
-}).join('');
-if (D.pending.length) document.getElementById('forexMsg').textContent = `${D.pending.map(p => NAME[p]).join(', ')} : le serveur Dukascopy a limité les téléchargements depuis l’environnement de calcul. Le script reprend là où il s’est arrêté.`;
-else document.getElementById('forexEmpty').hidden = true;
-
-/* ---------- plan ---------- */
-const PH = [
- ['Cadrage', 'semaines 1 à 2', 'done', 'Document de cadrage et fondements mathématiques'],
- ['Données', 'semaines 3 à 6', 'now', `Crypto validée (${nf(bars)} barres), coûts modélisés ; forex en attente d'une source`],
- ['Recherche', 'semaines 7 à 14', '', '20 à 30 hypothèses ; 3 signaux indépendants rentables hors échantillon'],
- ['Modèle unique', 'semaines 15 à 18', '', 'Sharpe net supérieur à 1, perte max sous 15 %'],
- ['Paper trading', 'semaines 19 à 24', '', 'Performance réelle ≥ 50 % du backtest'],
- ['Live progressif', 'dès la semaine 25', '', '1 000 €, puis 2 500 €, puis 5 000 €'],
-];
-document.getElementById('road').innerHTML = PH.map((p, i) => `<li class="${p[2]}"><span class="dot">${p[2] === 'done' ? '✓' : i}</span><div class="step"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>Phase ${i} · ${esc(p[0])}</h3>${p[2] === 'now' ? '<span class="bdg b-b">En cours</span>' : ''}</div><p class="xs ter">${esc(p[1])}</p><p class="xs sec">${esc(p[3])}</p></div></li>`).join('');
+{
+ const STAT = {ok: ['b-s', 'Prêt'], attention: ['b-a', 'À surveiller'], bloquant: ['b-d', 'Bloquant']};
+ $('instCards').innerHTML = D.instruments.map(i => {
+  const s = STAT[i.status], mc = Object.entries(i.monthly_coverage || {}), worst = mc.length ? mc.reduce((a, c) => c[1] < a[1] ? c : a, mc[0]) : null;
+  const fund = D.funding_checks.find(f => f.instrument === i.instrument);
+  return `<article class="card s6"><div class="chead"><div><h3>${esc(NAME[i.instrument] || i.instrument)}</h3><p class="xs ter">${esc(mo(i.first.slice(0, 7)))} → ${esc(mo(i.last.slice(0, 7)))}</p></div><span class="bdg ${s[0]}">${s[1]}</span></div>
+  <dl><dt>Barres de 1 minute</dt><dd>${nf(i.bars)}</dd><dt>Couverture</dt><dd>${nf(i.coverage * 100, 4)} %</dd><dt>Trous</dt><dd>${i.gap_episodes} · ${nf(i.missing_minutes)} min</dd><dt>Doublons · erreurs OHLC</dt><dd>${i.duplicates} · ${i.ohlc_errors}</dd><dt>Pics suspects</dt><dd>${i.suspect_spikes}</dd>${fund ? `<dt>Paiements de funding</dt><dd>${nf(fund.payments)}</dd>` : ''}</dl>
+  ${worst ? `<div><p class="xs ter">Couverture mensuelle · minimum ${esc(mo(worst[0]))} : ${nf(worst[1] * 100, 3)} %</p><div class="strip" aria-hidden="true">${mc.map(([m, v]) => `<i class="${v < .9999 ? 'w' : ''}" style="height:${Math.max(25, 100 - (1 - v) * 20000)}%"></i>`).join('')}</div></div>` : ''}
+  <div style="display:flex;flex-direction:column;gap:6px"><h3>Plus forts mouvements en 1 minute</h3>${i.extreme_top.slice(0, 3).map(e => `<div class="ev"><span class="sec">${esc(dt(e.ts))}</span><b class="${e.ret_pct > 0 ? 'up' : 'dn'}">${e.ret_pct > 0 ? '+' : '−'}${nf(Math.abs(e.ret_pct), 2)} %</b></div>`).join('')}</div></article>`;
+ }).join('');
+ if (D.pending.length) $('forexMsg').textContent = `${D.pending.map(p => NAME[p] || p).join(', ')} : pas encore chargés. Source : fichiers gratuits HistData.com, sans compte.`;
+ else $('forexEmpty').hidden = true;
+}
 
 /* ---------- avancement ---------- */
-const P = D.progress;
 if (P) {
  const pc = P.total ? P.done / P.total : 0;
- const md = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
- const prLink = n => P.repo ? `<a class="pr" href="${esc(P.repo)}/pull/${n}" target="_blank" rel="noopener">PR ${n}</a>` : `<span class="pr">PR ${n}</span>`;
- document.getElementById('avPct').textContent = pct(pc);
- document.getElementById('avCount').textContent = `${P.done} tâches livrées sur ${P.total}`;
- document.getElementById('avBar').style.width = `${pc * 100}%`;
- document.getElementById('avCur').textContent = P.current ? `En cours : ${P.current}` : 'Terminé';
- document.getElementById('avSub').textContent = `Plan de livraison du PRD · mis à jour le ${D.generated}`;
- const ep = P.epics.filter(e => e.total);
- document.getElementById('avEpicsMini').innerHTML = ep.map(e => `<div title="${esc(e.id)} : ${e.done}/${e.total}" style="flex:${e.total};display:flex;flex-direction:column;gap:3px"><div class="pbar" style="height:6px"><i style="width:${e.done / e.total * 100}%;${e.id === P.current ? 'background:var(--accent)' : ''}"></i></div><span class="xs ter" style="text-align:center">${esc(e.id.replace('EPIC-', ''))}</span></div>`).join('');
- document.getElementById('avEpics').innerHTML = ep.map(e => {
-  const st = e.done === e.total ? ['b-s', 'Terminé'] : e.id === P.current ? ['b-b', 'En cours'] : e.done ? ['b-a', 'Partiel'] : ['b-n', 'À venir'];
-  return `<article class="card epic ${e.id === P.current ? 'cur' : ''}"><div class="chead"><div><h2>${esc(e.id)} · ${md(e.title)}</h2><p class="xs ter">${e.done} sur ${e.total} tâches</p></div><span class="bdg ${st[0]}">${st[1]}</span></div>
-  <div class="pbar"><i style="width:${e.done / e.total * 100}%"></i></div>
-  ${e.goal ? `<p class="xs sec"><b>Terminé quand :</b> ${md(e.goal)}</p>` : ''}
+ $('avPct').textContent = pct(pc); $('avCount').textContent = `${P.done} tâches livrées sur ${P.total}`;
+ $('avBar').style.width = `${pc * 100}%`; $('avCur').textContent = P.current ? `En cours : ${P.current}` : 'Terminé';
+ $('avSub').textContent = `Plan de livraison du PRD · mis à jour le ${D.generated}`;
+ $('avEpics').innerHTML = P.epics.filter(e => e.total).map(e => {
+  const st = e.done === e.total ? ['b-s', 'Terminé'] : e.id === P.current ? ['b-b', 'En cours'] : e.done ? ['b-a', 'Partiel'] : ['', 'À venir'];
+  return `<article class="card epic ${e.id === P.current ? 'cur' : ''}"><div class="chead"><div><h3>${esc(e.id)} · ${md(e.title)}</h3><p class="xs ter">${e.done} sur ${e.total} tâches</p></div><span class="bdg ${st[0]}">${st[1]}</span></div>
+  <div class="pbar"><i style="width:${e.done / e.total * 100}%"></i></div>${e.goal ? `<p class="xs sec"><b>Terminé quand :</b> ${md(e.goal)}</p>` : ''}
   <ul class="tasks">${e.tasks.map(t => `<li class="${t.done ? 'ok' : ''}"><span class="ck">${t.done ? '✓' : ''}</span><span class="xs tt"><b>${esc(t.id)}</b> ${md(t.title)}</span><span style="display:flex;gap:4px">${t.prs.map(prLink).join('')}</span></li>`).join('')}</ul></article>`;
  }).join('');
- document.getElementById('avMerges').innerHTML = P.merges.length ? P.merges.slice(0, 12).map(m => `<span class="ter num">${esc(dshort(m.date))}</span><span>${prLink(m.pr)} ${md(m.title)}</span>`).join('') : '<span class="ter">Aucune fusion trouvée dans l’historique git.</span><span></span>';
-} else document.getElementById('v-avancement').innerHTML = '<div class="empty"><h3>Avancement indisponible</h3><p class="xs sec">PRD.md introuvable au moment de <code>quant console build</code>.</p></div>';
+} else $('v-avancement').innerHTML = '<div class="empty"><h3>Avancement indisponible</h3><p class="xs sec">PRD.md introuvable au moment de <code>quant console build</code>.</p></div>';
 
-/* ---------- données : prix et volume ---------- */
-const PX = D.prices || {};
-const pxSyms = Object.keys(PX);
-let pxCur = pxSyms[0], pxRange = '1a', pxSel = null;
-const RANGES = [['30j', '30 j (horaire)'], ['1a', '1 an'], ['tout', 'Tout']];
-const cmp = (v, d) => nf(v, v >= 1000 ? 0 : v >= 10 ? 2 : 4);
-const vfmt = v => v >= 1e9 ? nf(v / 1e9, 1) + ' G' : v >= 1e6 ? nf(v / 1e6, 1) + ' M' : v >= 1e3 ? nf(v / 1e3, 1) + ' k' : nf(v, 0);
-function pxSeries() {
- const p = PX[pxCur]; if (pxRange === '30j') return p.hourly;
- const d = p.daily, k = pxRange === '1a' ? Math.max(0, d.t.length - 365) : 0;
- return Object.fromEntries(Object.entries(d).map(([a, b]) => [a, b.slice(k)]));
+/* ---------- plan ---------- */
+{
+ const PH = [['Cadrage', 'semaines 1 à 2', 'done', 'Document de cadrage et fondements mathématiques'], ['Données', 'semaines 3 à 6', 'now', `Crypto validée (${nf(bars)} barres), coûts modélisés ; forex en cours de chargement`], ['Recherche', 'semaines 7 à 14', '', '20 à 30 hypothèses ; 3 signaux indépendants rentables hors échantillon'], ['Modèle unique', 'semaines 15 à 18', '', 'Sharpe net supérieur à 1, perte max sous 15 %'], ['Paper trading', 'semaines 19 à 24', '', 'Performance réelle ≥ 50 % du backtest'], ['Live progressif', 'dès la semaine 25', '', '1 000 €, puis 2 500 €, puis 5 000 €']];
+ $('road').innerHTML = PH.map((p, i) => `<li class="${p[2]}"><span class="dot">${p[2] === 'done' ? '✓' : i}</span><div style="display:flex;flex-direction:column;gap:4px;padding-top:4px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>Phase ${i} · ${esc(p[0])}</h3>${p[2] === 'now' ? '<span class="bdg b-b">En cours</span>' : ''}</div><p class="xs ter">${esc(p[1])}</p><p class="xs sec">${esc(p[3])}</p></div></li>`).join('');
 }
-const lbl = t => t.length > 10 ? `${dshort(t.slice(0, 10))}, ${+t.slice(11, 13)} h UTC` : `${dshort(t)} ${t.slice(0, 4)}`;
-function pxInfo(s, i) {
- const ch = i > 0 ? s.c[i] / s.c[i - 1] - 1 : null;
- document.getElementById('pxInfo').innerHTML = [['Date', lbl(s.t[i])], ['Clôture', cmp(s.c[i])], ['Plus haut', cmp(s.h[i])], ['Plus bas', cmp(s.l[i])], ['Volume', vfmt(s.v[i])], ['Variation', ch == null ? '—' : (ch > 0 ? '+' : '−') + nf(Math.abs(ch) * 100, 2) + ' %']].map(r => `<div><span class="ter">${r[0]}</span><b>${esc(r[1])}</b></div>`).join('');
-}
-function renderPrices() {
- if (!pxCur) { document.getElementById('pxCard').hidden = true; return; }
- const svg = document.getElementById('pxChart'), s = pxSeries(), n = s.t.length;
- const W = svg.clientWidth || 320, H = 220, L = 46, R = 6, T = 10, B = 22, VH = 44, PH = H - T - B - VH - 8;
- svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
- const lo = Math.min(...s.l), hi = Math.max(...s.h), vmax = Math.max(...s.v) || 1;
- const X = i => L + (n > 1 ? i * (W - L - R) / (n - 1) : 0), Y = v => T + (1 - (v - lo) / (hi - lo || 1)) * PH;
- const vb = T + PH + 8 + VH, bw = Math.max(1, (W - L - R) / n - .5);
- const ticks = [lo, (lo + hi) / 2, hi];
- let g = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--bord)"/><text x="${L - 5}" y="${Y(t) + 4}" text-anchor="end">${esc(cmp(t))}</text>`).join('');
- g += `<path d="M${X(0)} ${Y(s.h[0])}${s.h.map((v, i) => `L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}${s.l.map((v, i) => [i, v]).reverse().map(([i, v]) => `L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}Z" fill="var(--accent-soft)" opacity=".7"/>`;
- g += `<path d="${s.c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
- g += s.v.map((v, i) => `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${(vb - v / vmax * VH).toFixed(1)}" width="${bw.toFixed(1)}" height="${(v / vmax * VH).toFixed(1)}" fill="var(--muted)"/>`).join('');
- g += `<text x="${L - 5}" y="${vb - VH + 9}" text-anchor="end">${esc(vfmt(vmax))}</text>`;
- const xl = i => pxRange === '30j' ? dshort(s.t[i].slice(0, 10)) : pxRange === '1a' ? `${MOIS[+s.t[i].slice(5, 7) - 1]} ${s.t[i].slice(2, 4)}` : s.t[i].slice(0, 4);
- [...new Set([0, 1, 2, 3].map(k => Math.round(k * (n - 1) / 3)))].forEach((i, k) => { g += `<text x="${X(i)}" y="${H - 5}" text-anchor="${['start', 'middle', 'middle', 'end'][k]}">${esc(xl(i))}</text>`; });
- const sel = pxSel == null || pxSel >= n ? n - 1 : pxSel;
- g += `<line id="pxCur" x1="${X(sel)}" x2="${X(sel)}" y1="${T}" y2="${vb}" stroke="var(--txt3)" stroke-dasharray="3 3"/><circle id="pxDot" cx="${X(sel)}" cy="${Y(s.c[sel])}" r="3.5" fill="var(--vert)"/>`;
- svg.innerHTML = g;
- pxInfo(s, sel);
- const move = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width; const i = Math.max(0, Math.min(n - 1, Math.round((x - L) / ((W - L - R) / Math.max(1, n - 1))))); pxSel = i;
-  const c = document.getElementById('pxCur'), d = document.getElementById('pxDot'); c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); d.setAttribute('cx', X(i)); d.setAttribute('cy', Y(s.c[i])); pxInfo(s, i); pxCmd(s, i); };
- svg.onpointermove = move; svg.onpointerdown = move;
- const p = PX[pxCur];
- document.getElementById('pxTitle').textContent = `${NAME[pxCur] || pxCur} · prix et volume`;
- document.getElementById('pxSub').textContent = `${pxRange === '30j' ? 'Barres horaires, 30 derniers jours' : 'Clôtures journalières UTC'} · ${mo(p.daily.t[0].slice(0, 7))} → ${dshort(p.daily.t.at(-1))} ${p.daily.t.at(-1).slice(0, 4)}`;
- pxCmd(s, sel);
-}
-function pxCmd(s, i) { document.getElementById('pxCmd').textContent = `quant data export ${pxCur} --start ${s.t[i].slice(0, 10)}`; }
-const seg = (id, items, get, set) => { const el = document.getElementById(id); el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === get()}">${esc(l)}</button>`).join('');
- el.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; set(b.dataset.k); pxSel = null; for (const x of el.children) x.setAttribute('aria-pressed', String(x.dataset.k === b.dataset.k)); renderPrices(); }; };
-seg('pxInst', pxSyms.map(k => [k, NAME[k] || k]), () => pxCur, k => { pxCur = k; });
-seg('pxRange', RANGES, () => pxRange, k => { pxRange = k; });
 
 /* ---------- navigation ---------- */
-const VIEWS = {cockpit: ['Cockpit', 'Recherche · aucun capital engagé'], signaux: ['Signaux', 'Hypothèses et premières mesures'], donnees: ['Données', 'Contrôle qualité automatique'], avancement: ['Avancement', P ? `${P.done} tâches sur ${P.total} · ${P.current || 'terminé'}` : 'Plan de livraison'], plan: ['Plan', 'Phase 1 · Données']};
+const VIEWS = {tableau: ['Tableau de bord', 'Recherche quantitative · aucun capital engagé'], signaux: ['Signaux', 'Premières mesures sur les données'], donnees: ['Données', 'Contrôle qualité automatique'], avancement: ['Avancement', P ? `${P.done} tâches sur ${P.total} · ${P.current || 'terminé'}` : 'Plan de livraison'], plan: ['Plan', 'Six phases, de la donnée au réel']};
 function route() {
- const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'cockpit';
- for (const k in VIEWS) document.getElementById('v-' + k).classList.toggle('on', k === v);
- for (const a of document.querySelectorAll('nav.tabs a')) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
- document.getElementById('vtitle').textContent = VIEWS[v][0];
- document.getElementById('vsub').textContent = VIEWS[v][1];
- document.getElementById('scroller').scrollTop = 0;
+ const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'tableau';
+ for (const k in VIEWS) $('v-' + k).classList.toggle('on', k === v);
+ for (const a of document.querySelectorAll('nav.menu a')) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+ $('vtitle').textContent = VIEWS[v][0]; $('vsub').textContent = VIEWS[v][1];
+ if (v === 'tableau') { renderChart(); renderRegime(); }
  if (v === 'signaux') renderSignaux();
- if (v === 'donnees') renderPrices();
 }
 addEventListener('hashchange', route);
-const roCharts = new ResizeObserver(() => { if (document.getElementById('v-signaux').classList.contains('on')) renderSignaux(); if (document.getElementById('v-donnees').classList.contains('on')) renderPrices(); });
-roCharts.observe(document.getElementById('scroller'));
-renderRegime();
+let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(route, 150); });
 route();
 }
 </script>

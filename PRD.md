@@ -148,7 +148,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 
 | ID | Exigence | Critère d'acceptation |
 | --- | --- | --- |
-| FR-UI-01 | Console mobile (cadre téléphone sur ordinateur) : Cockpit, Signaux, Données, Plan | Aucun débordement à 390 px et 1280 px, aucune erreur JavaScript |
+| FR-UI-01 | Console responsive (tableau de bord sur ordinateur, une colonne et barre d’onglets sur téléphone) : Tableau de bord, Signaux, Données, Avancement, Plan | Aucun débordement à 390 px et 1280 px, aucune erreur JavaScript |
 | FR-UI-02 | Cockpit : régime, limites de risque avec consommation réelle, P&L du jour et cumulé dès la phase 4 | Chiffres identiques aux rapports JSON |
 | FR-UI-03 | Page par hypothèse : fiche, IC, courbe walk-forward, verdict | Générée à chaque test |
 | FR-UI-04 | Respect du système d'interface Sawego (Poppins 400/700/800, palette WeGo Send, mode sombre cockpit) | Revue visuelle |
@@ -361,6 +361,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 **EPIC-9 · Console (en continu).** Chaque épic met à jour l'écran concerné de la console (FR-UI-01 à 04).
 
 - [x] T-9.1 Page Avancement (EPIC, tâches, PR fusionnées), graphique prix/volume par instrument, export CSV `quant data export`
+- [x] T-9.2 Tableau de bord type « trading desk » : KPI, bougies, régime, chaîne de traitement, laboratoire, risque, coûts (données réelles uniquement)
 
 ## Fichier CLAUDE.md
 
