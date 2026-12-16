@@ -13,7 +13,13 @@ def test_repo_configs_are_valid() -> None:
     i = settings.load_instruments()
     assert [x.symbol for x in i.of_kind("crypto")] == ["BTCUSDT", "ETHUSDT"]
     assert len(i.of_kind("forex")) == 3
-    assert set(settings.load_costs().venues) == {"binance_spot", "binance_um", "dukascopy"}
+    assert set(settings.load_costs().venues) == {
+        "binance_spot",
+        "binance_um",
+        "dukascopy",
+        "oanda",
+        "histdata",
+    }
     r = settings.load_risk()
     assert r.mode == "paper"
     assert r.capital_cap_eur == 1000

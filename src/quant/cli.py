@@ -116,6 +116,57 @@ def data_dukascopy(
         typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min")
 
 
+@data_app.command("histdata")
+def data_histdata(
+    folder: Annotated[Path | None, typer.Option(help="défaut : data/raw/histdata")] = None,
+) -> None:
+    """Forex 1 min depuis les ZIP HistData téléchargés à la main (sans compte)."""
+    from quant.data import histdata, store
+
+    cfg = settings.instruments()
+    found = histdata.scan(folder)
+    for inst in cfg.of_kind("forex"):
+        df = histdata.bars(found.get(inst.symbol, []))
+        if df.empty:
+            typer.echo(f"{inst.symbol} : aucun fichier trouvé")
+            continue
+        df["venue"] = "histdata"
+        written = store.write_bars(inst.symbol, df, venue="histdata")
+        months = histdata.coverage(df)
+        missing = [m for m in cfg.period.months() if m not in months]
+        msg = f"{inst.symbol} : {len(df):,} barres, {months[0]} -> {months[-1]}"
+        msg += f", {len(written)} mois écrits"
+        if missing:
+            msg += f" ; {len(missing)} mois manquants, dont {', '.join(missing[:3])}"
+        typer.echo(msg)
+
+
+@data_app.command("oanda")
+def data_oanda(
+    symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces paires")] = None,
+    check: Annotated[bool, typer.Option(help="Vérifier seulement le jeton")] = False,
+) -> None:
+    """Forex 1 min via l'API OANDA (compte démo) ; jeton dans .env, reprise automatique."""
+    from quant.data import oanda, store
+
+    cfg = settings.instruments()
+    try:
+        sess = oanda.session(oanda.load_token())
+        if check:
+            typer.echo(f"Jeton OANDA valide : {oanda.check(sess, cfg.sources.oanda)} compte(s).")
+            return
+        for inst in cfg.of_kind("forex"):
+            if symbol and inst.symbol not in symbol:
+                continue
+            df = oanda.bars(inst.symbol, cfg.period.start, cfg.period.end, sess, cfg.sources.oanda)
+            df["venue"] = "oanda"
+            months = store.write_bars(inst.symbol, df, venue="oanda")
+            typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min, {len(months)} mois écrits")
+    except oanda.OandaError as e:
+        typer.echo(f"Erreur : {e}", err=True)
+        raise typer.Exit(1) from e
+
+
 @data_app.command("migrate")
 def data_migrate() -> None:
     """Convertit les fichiers à plat de data/parquet/ en partitions mensuelles (une fois)."""

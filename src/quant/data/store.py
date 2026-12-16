@@ -13,13 +13,14 @@ from __future__ import annotations
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import get_args
 
 import duckdb
 import pandas as pd
 
 from quant import settings
 
-VENUES = ("binance_spot", "binance_um", "dukascopy")
+VENUES: tuple[str, ...] = get_args(settings.Venue)
 
 
 def _root(kind: str, root: Path | None) -> Path:

@@ -77,3 +77,9 @@ def test_unknown_venue(tmp_path: Path) -> None:
     assert not store.has_bars("X", root=tmp_path)
     with pytest.raises(FileNotFoundError):
         store.read_bars("X", root=tmp_path)
+
+
+def test_every_configured_venue_is_storable(tmp_path: Path) -> None:
+    """Toute venue de settings.Venue doit pouvoir être écrite (oanda, histdata…)."""
+    for v in ("oanda", "histdata", "dukascopy"):
+        assert store.instrument_dir("EURUSD", v, tmp_path).name == "instrument=EURUSD"
