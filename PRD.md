@@ -313,7 +313,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-2.1 Bibliothèque de features causales et cache par hash (FR-FEAT-01, 03)
 - [x] T-2.2 Suite `tests/causalite/` : perturbation du futur générique, appliquée à toute fonction enregistrée
-- [ ] T-2.3 Étiquetage triple barrière et cible rendement/volatilité (FR-LAB-03)
+- [x] T-2.3 Étiquetage triple barrière et cible rendement/volatilité (FR-LAB-03)
 - [x] T-2.4 Régimes en walk-forward, versionnés (FR-REG-03)
 
 **EPIC-3 · Laboratoire de recherche (semaines 3 à 5).** Terminé quand : une hypothèse factice sans signal réel obtient un DSR inférieur à 0,5, et une hypothèse synthétique avec signal injecté le détecte.
