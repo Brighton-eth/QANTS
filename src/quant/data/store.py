@@ -12,25 +12,30 @@ import pandas as pd
 
 from quant import settings
 
+SUFFIX = {"binance_spot": "", "dukascopy": "", "binance_um": "_um"}
 
-def bars_path(symbol: str, store: Path | None = None) -> Path:
-    return (store or settings.STORE) / f"{symbol}_1m.parquet"
+
+def bars_path(symbol: str, store: Path | None = None, venue: str = "binance_spot") -> Path:
+    """Spot et forex : <SYMBOL>_1m.parquet ; perpétuels : <SYMBOL>_um_1m.parquet."""
+    return (store or settings.STORE) / f"{symbol}{SUFFIX[venue]}_1m.parquet"
 
 
 def funding_path(symbol: str, store: Path | None = None) -> Path:
     return (store or settings.STORE) / f"{symbol}_funding.parquet"
 
 
-def read_bars(symbol: str, columns: list[str] | None = None) -> pd.DataFrame:
-    return pd.read_parquet(bars_path(symbol), columns=columns)
+def read_bars(
+    symbol: str, columns: list[str] | None = None, venue: str = "binance_spot"
+) -> pd.DataFrame:
+    return pd.read_parquet(bars_path(symbol, venue=venue), columns=columns)
 
 
 def read_funding(symbol: str) -> pd.DataFrame:
     return pd.read_parquet(funding_path(symbol))
 
 
-def write_bars(symbol: str, df: pd.DataFrame) -> Path:
-    p = bars_path(symbol)
+def write_bars(symbol: str, df: pd.DataFrame, venue: str = "binance_spot") -> Path:
+    p = bars_path(symbol, venue=venue)
     p.parent.mkdir(parents=True, exist_ok=True)
     df.to_parquet(p, index=False)
     return p
@@ -43,5 +48,5 @@ def write_funding(symbol: str, df: pd.DataFrame) -> Path:
     return p
 
 
-def has_bars(symbol: str) -> bool:
-    return bars_path(symbol).exists()
+def has_bars(symbol: str, venue: str = "binance_spot") -> bool:
+    return bars_path(symbol, venue=venue).exists()

@@ -92,3 +92,55 @@ def test_concat_bars_keeps_schema() -> None:
     out = binance.concat_bars([b, a])
     assert list(out.columns) == binance.BAR_COLS and len(out) == 2
     assert out["ts"].is_monotonic_increasing
+
+
+def test_um_klines_same_schema_with_venue() -> None:
+    """FR-ING-02 : perpétuels au même schéma que le spot, venue = binance_um."""
+    spot = binance.normalize_klines(pd.DataFrame([ROW_2024]))
+    um = binance.normalize_klines(pd.DataFrame([ROW_2024]), "binance_um")
+    assert list(um.columns) == list(spot.columns) == binance.BAR_COLS
+    assert (spot["venue"] == "binance_spot").all() and (um["venue"] == "binance_um").all()
+    assert um.dtypes.equals(spot.dtypes)
+
+
+def test_unknown_venue_rejected() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        binance.normalize_klines(pd.DataFrame([ROW_2024]), "bybit")
+
+
+def test_archive_urls_per_venue(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Spot et perpétuels lisent des archives distinctes ; relancer ne retélécharge rien."""
+    from quant import settings
+
+    monkeypatch.setattr(settings, "RAW", tmp_path)
+    seen: list[str] = []
+    line = ",".join(map(str, ROW_2024)) + "\n"
+
+    def fake(urls: list[str], dests: list) -> list[bool]:  # type: ignore[type-arg]
+        seen.extend(urls)
+        for d in dests:
+            d.parent.mkdir(parents=True, exist_ok=True)
+            d.write_bytes(_zip(line))
+        return [True] * len(urls)
+
+    monkeypatch.setattr(binance, "_archive_months", fake)
+    df, missing = binance.klines_archive("BTCUSDT", ["2024-01"], "binance_um")
+    assert "/futures/um/monthly/klines/BTCUSDT/1m/" in seen[0] and missing == []
+    assert df["venue"].iloc[0] == "binance_um"
+    binance.klines_archive("BTCUSDT", ["2024-01"])
+    assert "/spot/monthly/klines/" in seen[1]
+    assert (tmp_path / "binance" / "um_klines").exists() and (
+        tmp_path / "binance" / "klines"
+    ).exists()
+
+
+def test_fetch_skips_existing(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    class Boom:
+        def get(self, *a: object, **k: object) -> None:
+            raise AssertionError("ne doit pas retélécharger")
+
+    dest = tmp_path / "x.zip"
+    dest.write_bytes(b"data")
+    assert binance._fetch("http://x", dest, Boom())  # type: ignore[arg-type]

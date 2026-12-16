@@ -38,6 +38,7 @@ KLINE_COLS = [
     "taker_buy_quote",
     "ignore",
 ]
+VENUES: dict[str, str] = {"binance_spot": "spot", "binance_um": "futures/um"}
 BAR_COLS = [
     "ts",
     "open",
@@ -48,6 +49,7 @@ BAR_COLS = [
     "quote_volume",
     "trades",
     "taker_buy_base",
+    "venue",
 ]
 FLOAT_COLS = ["open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base"]
 US_THRESHOLD = 10**14  # au-delà : microsecondes (10**14 ms = an 5138)
@@ -75,11 +77,14 @@ def read_zip_csv(raw_zip: bytes, names: list[str] | None = None) -> pd.DataFrame
     )
 
 
-def normalize_klines(df: pd.DataFrame) -> pd.DataFrame:
-    """Colonnes Binance brutes vers le schéma des barres."""
+def normalize_klines(df: pd.DataFrame, venue: str = "binance_spot") -> pd.DataFrame:
+    """Colonnes Binance brutes vers le schéma des barres (spot et USDⓈ-M identiques)."""
+    if venue not in VENUES:
+        raise ValueError(f"venue inconnue : {venue}")
     df = df.copy()
     df.columns = KLINE_COLS[: len(df.columns)]
     df["ts"] = to_utc(df["open_time"])
+    df["venue"] = venue
     out = df[BAR_COLS].astype({c: "float64" for c in FLOAT_COLS})
     out["trades"] = out["trades"].astype("int64")
     return out.sort_values("ts").drop_duplicates("ts").reset_index(drop=True)
@@ -131,13 +136,24 @@ def _archive_months(urls: list[str], dests: list[Path]) -> list[bool]:
         return list(ex.map(lambda a: _fetch(a[0], a[1], s), zip(urls, dests, strict=True)))
 
 
-def klines_archive(symbol: str, months: list[str]) -> tuple[pd.DataFrame, list[str]]:
+def klines_archive(
+    symbol: str, months: list[str], venue: str = "binance_spot"
+) -> tuple[pd.DataFrame, list[str]]:
+    """Barres 1 min depuis les archives mensuelles (spot ou perpétuels USDⓈ-M)."""
     base = settings.instruments().sources.binance_archive
-    urls = [f"{base}/spot/monthly/klines/{symbol}/1m/{symbol}-1m-{m}.zip" for m in months]
-    dests = [settings.RAW / "binance" / "klines" / symbol / f"{symbol}-1m-{m}.zip" for m in months]
+    market = VENUES[venue]
+    urls = [f"{base}/{market}/monthly/klines/{symbol}/1m/{symbol}-1m-{m}.zip" for m in months]
+    folder = "klines" if venue == "binance_spot" else "um_klines"
+    dests = [settings.RAW / "binance" / folder / symbol / f"{symbol}-1m-{m}.zip" for m in months]
     ok = _archive_months(urls, dests)
-    frames = [read_zip_csv(d.read_bytes(), KLINE_COLS) for d, g in zip(dests, ok, strict=True) if g]
+    frames = [
+        normalize_klines(read_zip_csv(d.read_bytes(), KLINE_COLS), venue)
+        for d, g in zip(dests, ok, strict=True)
+        if g
+    ]
     missing = [m for m, g in zip(months, ok, strict=True) if not g]
+    if not frames:
+        raise RuntimeError(f"{symbol} ({venue}) : aucune archive téléchargée")
     return concat_bars(frames), missing
 
 
@@ -155,12 +171,19 @@ def _get_json(session: requests.Session, url: str, params: dict[str, str | int])
     raise RuntimeError(f"échec après 8 tentatives : {url} {params}")
 
 
-def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFrame:
+def _api_month(
+    symbol: str, month: str, session: requests.Session, venue: str = "binance_spot"
+) -> pd.DataFrame:
     """Un mois de barres via /klines, mis en cache en Parquet dans data/raw."""
-    dest = settings.RAW / "binance" / "api_klines" / symbol / f"{symbol}-1m-{month}.parquet"
+    folder = "api_klines" if venue == "binance_spot" else "api_um_klines"
+    dest = settings.RAW / "binance" / folder / symbol / f"{symbol}-1m-{month}.parquet"
     if dest.exists():
-        return pd.read_parquet(dest)
-    base = settings.instruments().sources.binance_api
+        cached = pd.read_parquet(dest)
+        if "venue" not in cached.columns:  # caches antérieurs à T-1.1
+            cached["venue"] = venue
+        return cached
+    src = settings.instruments().sources
+    base = src.binance_api if venue == "binance_spot" else src.binance_um_api
     start, last = month_bounds_ms(month)
     rows: list[list[object]] = []
     while start <= last:
@@ -180,7 +203,7 @@ def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFra
     for c in ["open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base"]:
         df[c] = pd.to_numeric(df[c])
     df["trades"] = df["trades"].astype("int64")
-    out = normalize_klines(df) if len(df) else pd.DataFrame(columns=BAR_COLS)
+    out = normalize_klines(df, venue) if len(df) else pd.DataFrame(columns=BAR_COLS)
     current = pd.Timestamp.now(tz="UTC").strftime("%Y-%m")
     if month < current:  # ne pas figer un mois incomplet
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -189,13 +212,16 @@ def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFra
 
 
 def klines_api(
-    symbol: str, months: list[str], progress: Callable[[str], None] | None = None
+    symbol: str,
+    months: list[str],
+    progress: Callable[[str], None] | None = None,
+    venue: str = "binance_spot",
 ) -> tuple[pd.DataFrame, list[str]]:
     s = requests.Session()
     frames: list[pd.DataFrame] = []
     missing: list[str] = []
     for m in months:
-        df = _api_month(symbol, m, s)
+        df = _api_month(symbol, m, s, venue)
         if len(df):
             frames.append(df)
         else:

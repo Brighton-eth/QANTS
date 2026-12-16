@@ -48,6 +48,7 @@ class Period(_Strict):
 class Sources(_Strict):
     binance_archive: str
     binance_api: str
+    binance_um_api: str
     dukascopy: str
 
 
@@ -56,6 +57,7 @@ class Instrument(_Strict):
     kind: Literal["crypto", "forex"]
     venue: Venue
     funding: bool = False
+    perp: bool = False  # barres 1 min des perpétuels USDⓈ-M aussi (FR-ING-02)
     price_factor: float | None = None
 
     @model_validator(mode="after")

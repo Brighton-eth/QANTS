@@ -22,28 +22,35 @@ app.add_typer(config_app, name="config")
 @data_app.command("binance")
 def data_binance(
     source: Annotated[str, typer.Option(help="archive (data.binance.vision) ou api")] = "archive",
+    venue: Annotated[
+        str, typer.Option(help="binance_spot (spot) ou binance_um (perpétuels USDⓈ-M)")
+    ] = "binance_spot",
     symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces symboles")] = None,
     start: Annotated[str | None, typer.Option(help="Premier mois YYYY-MM")] = None,
     end: Annotated[str | None, typer.Option(help="Dernier mois YYYY-MM")] = None,
     funding: Annotated[bool, typer.Option(help="Télécharger aussi le funding")] = True,
 ) -> None:
-    """Barres spot 1 min et funding Binance. Les mois déjà présents ne sont pas retéléchargés."""
+    """Barres 1 min (spot ou perpétuels) et funding Binance. Les mois présents sont conservés."""
     from quant.data import binance, store
 
+    if venue not in binance.VENUES:
+        raise typer.BadParameter("venue : binance_spot ou binance_um")
+    if source not in ("archive", "api"):
+        raise typer.BadParameter("source : archive ou api")
     cfg = settings.instruments()
     period = settings.Period(start=start or cfg.period.start, end=end or cfg.period.end)
     for inst in cfg.of_kind("crypto"):
-        if symbol and inst.symbol not in symbol:
+        if (symbol and inst.symbol not in symbol) or (venue == "binance_um" and not inst.perp):
             continue
         if source == "api":
-            df, missing = binance.klines_api(inst.symbol, period.months(), progress=typer.echo)
-        elif source == "archive":
-            df, missing = binance.klines_archive(inst.symbol, period.months())
+            df, missing = binance.klines_api(
+                inst.symbol, period.months(), progress=typer.echo, venue=venue
+            )
         else:
-            raise typer.BadParameter("source : archive ou api")
-        store.write_bars(inst.symbol, df)
+            df, missing = binance.klines_archive(inst.symbol, period.months(), venue)
+        store.write_bars(inst.symbol, df, venue=venue)
         typer.echo(
-            f"{inst.symbol} : {len(df):,} barres 1 min ; mois manquants : "
+            f"{inst.symbol} [{venue}] : {len(df):,} barres 1 min ; mois manquants : "
             f"{', '.join(missing) or 'aucun'}"
         )
         if funding and inst.funding:
