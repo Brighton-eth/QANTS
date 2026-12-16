@@ -214,10 +214,18 @@ def explore() -> None:
 
 
 @app.command("regimes")
-def regimes() -> None:
-    """Régimes HMM 3 états, filtrage causal -> data/reports/regimes.json."""
+def regimes(
+    walk_forward: Annotated[
+        bool, typer.Option("--walk-forward", help="Réestimation glissante versionnée (FR-REG-03)")
+    ] = False,
+) -> None:
+    """Régimes HMM 3 états, filtrage causal -> data/reports/regimes.json (ou data/regimes/)."""
     from quant.regimes import hmm
 
+    if walk_forward:
+        for line in hmm.run_walk_forward():
+            typer.echo(line)
+        return
     for x in hmm.run()["regimes"]:
         typer.echo(f"{x['instrument']} au {x['as_of']} : {x['current']}")
 
