@@ -1,0 +1,16 @@
+# Brouillon rédigé par Claude à partir des pistes de la phase 1, à valider par le chercheur.
+id: H-002
+titre: Retour à la moyenne sur 4 heures
+intuition: >
+  Le variance ratio des 12 derniers mois est légèrement inférieur à 1 à l'horizon 240 min
+  (piste de la phase 1, à la limite du seuil de 5 %). Après un écart de plus de 2 sigma sur
+  4 h, le prix aurait tendance à revenir partiellement, surtout hors régime Stress.
+famille: retour_moyenne
+instruments: [BTCUSDT, ETHUSDT]
+features: [ret_z_h240, vol_ewma, regime_wf]
+etiquette: {type: triple_barriere, k_sigma: 1.5, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, exclure_regime: Stress}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-16
+statut: brouillon

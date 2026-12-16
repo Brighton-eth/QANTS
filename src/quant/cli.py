@@ -177,6 +177,38 @@ def costs_estimate() -> None:
     (settings.REPORTS / "costs.json").write_text(json.dumps({"costs": out}, indent=1))
 
 
+lab_app = typer.Typer(help="Laboratoire de recherche (M5).", no_args_is_help=True)
+app.add_typer(lab_app, name="lab")
+
+
+@lab_app.command("check")
+def lab_check() -> None:
+    """Valide toutes les fiches de research/hypotheses/."""
+    from quant.lab import journal
+
+    fiches = journal.load_all()
+    bad = 0
+    for hid, h in fiches.items():
+        if isinstance(h, str):
+            bad += 1
+            typer.echo(f"{hid} : INVALIDE\n{h}")
+        else:
+            typer.echo(f"{hid} : ok ({h.statut}) {h.titre}")
+    if bad:
+        raise typer.Exit(1)
+
+
+@lab_app.command("trials")
+def lab_trials() -> None:
+    """Résumé du registre des essais (research/trials.parquet)."""
+    from quant.lab import trials
+
+    cur = trials.current()
+    typer.echo(f"{trials.n_trials()} essai(s) enregistré(s), N du Sharpe déflaté")
+    if len(cur):
+        typer.echo(cur.groupby(["hypothesis_id", "status"]).size().to_string())
+
+
 @app.command("qa")
 def qa() -> None:
     """Contrôle qualité de tous les instruments présents -> data/reports/quality.json."""

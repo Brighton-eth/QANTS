@@ -318,8 +318,8 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-3 · Laboratoire de recherche (semaines 3 à 5).** Terminé quand : une hypothèse factice sans signal réel obtient un DSR inférieur à 0,5, et une hypothèse synthétique avec signal injecté le détecte.
 
-- [ ] T-3.1 Journal YAML et validation des fiches (FR-LAB-01)
-- [ ] T-3.2 Registre des essais, jamais effacé (FR-LAB-02)
+- [x] T-3.1 Journal YAML et validation des fiches (FR-LAB-01)
+- [x] T-3.2 Registre des essais, jamais effacé (FR-LAB-02)
 - [ ] T-3.3 IC par horizon et par régime (FR-LAB-04)
 - [ ] T-3.4 Walk-forward purgé avec embargo, bloc final verrouillé (FR-LAB-05)
 - [ ] T-3.5 Métriques : Sharpe, PSR, Sharpe déflaté, MinTRL (FR-LAB-06)

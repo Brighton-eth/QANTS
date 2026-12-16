@@ -1,0 +1,16 @@
+# Brouillon rédigé par Claude à partir des pistes de la phase 1, à valider par le chercheur.
+id: H-003
+titre: Funding extrême des perpétuels
+intuition: >
+  Le funding est positif 85 % du temps (6,6 % par an en moyenne). Un funding très élevé
+  signale une foule massivement longue et à fort levier ; la position inverse sur le
+  perpétuel encaisse le funding et profiterait des liquidations qui suivent.
+famille: funding_basis
+instruments: [BTCUSDT, ETHUSDT]
+features: [funding_days30, basis_window1440]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 480}
+parametres: {seuil_funding_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-16
+statut: brouillon

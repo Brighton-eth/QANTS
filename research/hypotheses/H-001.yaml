@@ -1,0 +1,15 @@
+id: H-001
+titre: Saisonnalité horaire de la volatilité BTC
+intuition: >
+  La volatilité 1 min culmine vers 14 h UTC (ouverture américaine)
+  et creuse vers 5 h UTC ; un retour à la moyenne intraday est plus
+  rentable dans les heures calmes.
+famille: saisonnalite
+instruments: [BTCUSDT]
+features: [hour_fourier_k3, ret_z_30m, vol_ewma]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 60}
+parametres: {seuil_entree_z: 2.0}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: bright
+cree_le: 2026-12-16
+statut: brouillon
