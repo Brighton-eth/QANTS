@@ -17,7 +17,7 @@ STORE = DATA / "parquet"
 REPORTS = DATA / "reports"
 CONSOLE = ROOT / "console"
 
-Venue = Literal["binance_spot", "binance_um", "dukascopy"]
+Venue = Literal["binance_spot", "binance_um", "dukascopy", "oanda"]
 
 
 class _Strict(BaseModel):
@@ -50,6 +50,7 @@ class Sources(_Strict):
     binance_api: str
     binance_um_api: str
     dukascopy: str
+    oanda: str = "https://api-fxpractice.oanda.com/v3"  # compte démo
 
 
 class Instrument(_Strict):

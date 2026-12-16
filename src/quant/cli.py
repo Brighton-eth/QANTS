@@ -116,6 +116,32 @@ def data_dukascopy(
         typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min")
 
 
+@data_app.command("oanda")
+def data_oanda(
+    symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces paires")] = None,
+    check: Annotated[bool, typer.Option(help="Vérifier seulement le jeton")] = False,
+) -> None:
+    """Forex 1 min via l'API OANDA (compte démo) ; jeton dans .env, reprise automatique."""
+    from quant.data import oanda, store
+
+    cfg = settings.instruments()
+    try:
+        sess = oanda.session(oanda.load_token())
+        if check:
+            typer.echo(f"Jeton OANDA valide : {oanda.check(sess, cfg.sources.oanda)} compte(s).")
+            return
+        for inst in cfg.of_kind("forex"):
+            if symbol and inst.symbol not in symbol:
+                continue
+            df = oanda.bars(inst.symbol, cfg.period.start, cfg.period.end, sess, cfg.sources.oanda)
+            df["venue"] = "oanda"
+            months = store.write_bars(inst.symbol, df, venue="oanda")
+            typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min, {len(months)} mois écrits")
+    except oanda.OandaError as e:
+        typer.echo(f"Erreur : {e}", err=True)
+        raise typer.Exit(1) from e
+
+
 @data_app.command("migrate")
 def data_migrate() -> None:
     """Convertit les fichiers à plat de data/parquet/ en partitions mensuelles (une fois)."""

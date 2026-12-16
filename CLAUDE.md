@@ -1,6 +1,6 @@
 # Sawego Quant
 
-Système de trading quantitatif intraday (crypto Binance, forex Dukascopy).
+Système de trading quantitatif intraday (crypto Binance, forex OANDA démo).
 Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
 
 ## Commandes
@@ -8,7 +8,7 @@ Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
 - Tests : `uv run pytest` (causalité seule : `uv run pytest tests/causalite`)
 - Qualité : `uv run ruff check . && uv run ruff format --check . && uv run mypy src`
 - Configuration : `uv run quant config check`
-- Données : `uv run quant data binance` (ou `--source api --no-funding`), `uv run quant data dukascopy`, puis `uv run quant qa`
+- Données : `uv run quant data binance` (ou `--source api --no-funding`), `uv run quant data oanda` (jeton dans `.env`, jamais dans le dépôt), puis `uv run quant qa`
 - Mise à jour quotidienne : `uv run quant data update` (ou `--source api`)
 - Console : `uv run quant console build`
 

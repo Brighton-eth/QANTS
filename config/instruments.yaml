@@ -8,10 +8,11 @@ sources:
   binance_api: "https://data-api.binance.vision/api/v3"
   binance_um_api: "https://fapi.binance.com/fapi/v1"
   dukascopy: "https://datafeed.dukascopy.com/datafeed"
+  oanda: "https://api-fxpractice.oanda.com/v3"   # API v20, compte démo (jeton dans .env)
 
 instruments:
   - {symbol: BTCUSDT, kind: crypto, venue: binance_spot, funding: true, perp: true}
   - {symbol: ETHUSDT, kind: crypto, venue: binance_spot, funding: true, perp: true}
-  - {symbol: EURUSD, kind: forex, venue: dukascopy, price_factor: 100000}
-  - {symbol: GBPUSD, kind: forex, venue: dukascopy, price_factor: 100000}
-  - {symbol: USDJPY, kind: forex, venue: dukascopy, price_factor: 1000}
+  - {symbol: EURUSD, kind: forex, venue: oanda, price_factor: 100000}
+  - {symbol: GBPUSD, kind: forex, venue: oanda, price_factor: 100000}
+  - {symbol: USDJPY, kind: forex, venue: oanda, price_factor: 1000}

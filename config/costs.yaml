@@ -8,6 +8,8 @@
 # moins de 0,2 pb pour BTC et ETH ; 0,5 pb est donc prudent.
 # Glissement : 1 pb par défaut, à remplacer par le markout mesuré en paper trading (FR-EXE-04).
 # Forex : courtier non choisi (question ouverte du PRD) ; commission type ECN 0,35 pb par côté.
+# OANDA (données du compte démo) : pas de commission, le coût est dans le spread ; 0,7 pb de
+# demi-spread est prudent pour EUR/USD, à recalibrer avec la colonne spread mesurée.
 venues:
   binance_spot:
     maker_bp: 10.0
@@ -25,5 +27,11 @@ venues:
     maker_bp: 0.35
     taker_bp: 0.35
     half_spread_bp: 0.5
+    slippage_bp: 0.5
+    funding: false
+  oanda:
+    maker_bp: 0.0
+    taker_bp: 0.0
+    half_spread_bp: 0.7
     slippage_bp: 0.5
     funding: false
