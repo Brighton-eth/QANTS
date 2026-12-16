@@ -1,6 +1,6 @@
 # Sawego Quant
 
-Système de trading quantitatif intraday (crypto Binance, forex OANDA). Spécification : `PRD.md`.
+Système de trading quantitatif intraday (crypto Binance, forex HistData). Spécification : `PRD.md`.
 Règles pour Claude Code : `CLAUDE.md`.
 
 ## Installation
@@ -17,8 +17,7 @@ uv run quant config check      # valide config/*.yaml
 uv run quant data binance                  # archives data.binance.vision : barres + funding
 uv run quant data binance --source api --no-funding   # secours : API data-api.binance.vision (barres seules)
 uv run quant data binance --venue binance_um --no-funding   # perpétuels USDⓈ-M 1 min -> <SYMBOL>_um_1m.parquet
-uv run quant data oanda --check            # forex : vérifie le jeton OANDA (voir section Forex)
-uv run quant data oanda                    # forex 1 min via OANDA démo, reprise automatique
+uv run quant data histdata                 # forex : importe les ZIP HistData de data/raw/histdata/
 uv run quant data update                   # chaque jour : ajoute les journées manquantes jusqu'à hier, puis qa
 uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
@@ -50,10 +49,24 @@ uv run quant data export ETHUSDT --start 2026-11-01 --end 2026-11-30 --freq 1h
 La console (`console/index.html`, à ouvrir dans un navigateur) montre l'avancement du plan de
 livraison, lu dans `PRD.md` et l'historique git, et le prix et le volume de chaque instrument.
 
-## Forex (OANDA, compte démo)
+## Forex (HistData, sans compte)
 
-Dukascopy refuse les téléchargements automatisés ; le forex vient de l'API v20 d'OANDA,
-avec un compte démo gratuit (aucun argent réel, aucun ordre passé par ce code).
+Dukascopy refuse les téléchargements automatisés. Le forex vient des fichiers gratuits de
+HistData.com, téléchargés à la main (aucun compte, aucun pays exclu) :
+
+1. Sur histdata.com, rubrique « Download Free Forex Data », choisir **ASCII**, puis
+   **1 Minute Bar Quotes**, puis la paire (EUR/USD, GBP/USD, USD/JPY).
+2. Télécharger un ZIP par année (2022 à 2025) et un par mois pour 2026.
+3. Déposer les ZIP tels quels dans `data/raw/histdata/` (sous-dossiers acceptés).
+4. `uv run quant data histdata`, puis `uv run quant qa`. La commande dit quels mois manquent.
+
+Prix BID, heure de New York fixe (UTC−5) convertie en UTC ; volume non fourni (toujours 0).
+Relancer après avoir ajouté un mois ne réécrit que les mois modifiés.
+
+### Option : OANDA (compte démo)
+
+Pour qui peut ouvrir un compte démo OANDA (refusé depuis certains pays, dont le Cameroun).
+Mettre `venue: oanda` aux paires forex dans `config/instruments.yaml`, puis :
 
 1. Ouvrir un compte démo sur oanda.com, puis se connecter au HUB (hub.oanda.com).
 2. Menu **Outils** (Tools) > **API** > **Générer** (Generate), copier la clé affichée.
@@ -77,7 +90,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 | Dossier | Module du PRD | État |
 | --- | --- | --- |
 | `config/` | instruments, coûts, risque (Pydantic) | fait (T-0.4) ; coûts calibrés (T-1.5) |
-| `src/quant/data/` | M1 ingestion | Binance (archive + API), OANDA (forex), Dukascopy (bloqué) |
+| `src/quant/data/` | M1 ingestion | Binance (archive + API), HistData (forex), OANDA (option), Dukascopy (bloqué) |
 | `src/quant/quality/` | M2 contrôle qualité | fait |
 | `src/quant/regimes/` | M4 HMM, filtrage forward | fait ; walk-forward en T-2.4 |
 | `src/quant/lab/` | M5 laboratoire | aperçu exploratoire seulement |

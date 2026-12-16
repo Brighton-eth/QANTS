@@ -1,4 +1,4 @@
-"""Forex 1 min depuis l'API v20 d'OANDA, compte démo (T-1.2, source de remplacement).
+"""Forex 1 min depuis l'API v20 d'OANDA, compte démo (T-1.2, option ; source par défaut : HistData).
 
 Dukascopy refuse les clients automatisés : on lit les bougies M1 d'OANDA sur
 ``api-fxpractice.oanda.com``. Le prix stocké est le milieu (mid) ; la colonne ``spread``

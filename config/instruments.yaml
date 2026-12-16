@@ -10,9 +10,11 @@ sources:
   dukascopy: "https://datafeed.dukascopy.com/datafeed"
   oanda: "https://api-fxpractice.oanda.com/v3"   # API v20, compte démo (jeton dans .env)
 
+# Forex : fichiers HistData déposés dans data/raw/histdata (quant data histdata) ;
+# OANDA reste possible (venue oanda, quant data oanda) pour qui peut ouvrir un compte démo.
 instruments:
   - {symbol: BTCUSDT, kind: crypto, venue: binance_spot, funding: true, perp: true}
   - {symbol: ETHUSDT, kind: crypto, venue: binance_spot, funding: true, perp: true}
-  - {symbol: EURUSD, kind: forex, venue: oanda, price_factor: 100000}
-  - {symbol: GBPUSD, kind: forex, venue: oanda, price_factor: 100000}
-  - {symbol: USDJPY, kind: forex, venue: oanda, price_factor: 1000}
+  - {symbol: EURUSD, kind: forex, venue: histdata, price_factor: 100000}
+  - {symbol: GBPUSD, kind: forex, venue: histdata, price_factor: 100000}
+  - {symbol: USDJPY, kind: forex, venue: histdata, price_factor: 1000}

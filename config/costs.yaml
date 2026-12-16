@@ -29,6 +29,12 @@ venues:
     half_spread_bp: 0.5
     slippage_bp: 0.5
     funding: false
+  histdata:   # données seules (prix BID) : courtier non choisi, mêmes hypothèses que dukascopy
+    maker_bp: 0.35
+    taker_bp: 0.35
+    half_spread_bp: 0.5
+    slippage_bp: 0.5
+    funding: false
   oanda:
     maker_bp: 0.0
     taker_bp: 0.0

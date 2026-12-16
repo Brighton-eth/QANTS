@@ -167,7 +167,7 @@ svg.px text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
       <p class="xs ter">Touchez ou survolez le graphique pour lire une date. Pour la minute près, exportez un CSV lisible dans Excel : <code id="pxCmd"></code></p>
      </article>
      <div id="instCards" style="display:flex;flex-direction:column;gap:14px"></div>
-     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>quant data oanda</code> (jeton du compte démo OANDA dans <code>.env</code>)</p></div>
+     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>quant data histdata</code> (fichiers gratuits HistData déposés dans <code>data/raw/histdata/</code>)</p></div>
     </section>
 
 <style>
@@ -334,7 +334,7 @@ document.getElementById('instCards').innerHTML = D.instruments.map(i => {
  <div><p class="xs ter">Couverture mensuelle · minimum ${esc(mo(worst[0]))} : ${nf(worst[1] * 100, 3)} %</p><div class="strip" aria-hidden="true">${mc.map(([m, v]) => `<i class="${v < .9999 ? 'w' : ''}" style="height:${Math.max(25, 100 - (1 - v) * 20000)}%"></i>`).join('')}</div></div>
  <div style="display:flex;flex-direction:column;gap:6px"><h3>Plus forts mouvements en 1 minute</h3>${i.extreme_top.slice(0, 3).map(e => `<div class="ev"><span class="sec">${esc(dt(e.ts))}</span><b class="${e.ret_pct > 0 ? 'up' : 'dn'}">${e.ret_pct > 0 ? '+' : '−'}${nf(Math.abs(e.ret_pct), 2)} %</b></div>`).join('')}</div></article>`;
 }).join('');
-if (D.pending.length) document.getElementById('forexMsg').textContent = `${D.pending.map(p => NAME[p]).join(', ')} : pas encore téléchargés. Source : API OANDA, compte démo ; la commande reprend là où elle s’est arrêtée.`;
+if (D.pending.length) document.getElementById('forexMsg').textContent = `${D.pending.map(p => NAME[p]).join(', ')} : pas encore téléchargés. Source : fichiers gratuits HistData.com, sans compte.`;
 else document.getElementById('forexEmpty').hidden = true;
 
 /* ---------- plan ---------- */

@@ -116,6 +116,31 @@ def data_dukascopy(
         typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min")
 
 
+@data_app.command("histdata")
+def data_histdata(
+    folder: Annotated[Path | None, typer.Option(help="défaut : data/raw/histdata")] = None,
+) -> None:
+    """Forex 1 min depuis les ZIP HistData téléchargés à la main (sans compte)."""
+    from quant.data import histdata, store
+
+    cfg = settings.instruments()
+    found = histdata.scan(folder)
+    for inst in cfg.of_kind("forex"):
+        df = histdata.bars(found.get(inst.symbol, []))
+        if df.empty:
+            typer.echo(f"{inst.symbol} : aucun fichier trouvé")
+            continue
+        df["venue"] = "histdata"
+        written = store.write_bars(inst.symbol, df, venue="histdata")
+        months = histdata.coverage(df)
+        missing = [m for m in cfg.period.months() if m not in months]
+        typer.echo(
+            f"{inst.symbol} : {len(df):,} barres, {months[0]} -> {months[-1]}, "
+            f"{len(written)} mois écrits"
+            + (f" ; {len(missing)} mois manquants, dont {', '.join(missing[:3])}" if missing else "")
+        )
+
+
 @data_app.command("oanda")
 def data_oanda(
     symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces paires")] = None,
