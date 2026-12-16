@@ -4,6 +4,7 @@ data/bars/
 data/funding/
 data/features/
 data/regimes/
+data/exports/
 .venv/
 __pycache__/
 .mypy_cache/
@@ -11,3 +12,4 @@ __pycache__/
 .ruff_cache/
 .coverage
 .env
+console/index.html

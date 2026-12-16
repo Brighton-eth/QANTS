@@ -360,6 +360,8 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-9 · Console (en continu).** Chaque épic met à jour l'écran concerné de la console (FR-UI-01 à 04).
 
+- [x] T-9.1 Page Avancement (EPIC, tâches, PR fusionnées), graphique prix/volume par instrument, export CSV `quant data export`
+
 ## Fichier CLAUDE.md
 
 À copier tel quel à la racine du dépôt : Claude Code le lit à chaque session, et il résume les règles que ce PRD rend non négociables.

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -132,6 +133,28 @@ def data_query(
     from quant.data import store
 
     typer.echo(store.query(sql).to_string(max_rows=50))
+
+
+@data_app.command("export")
+def data_export(
+    symbol: Annotated[str, typer.Argument(help="ex. BTCUSDT")],
+    start: Annotated[str, typer.Option(help="premier jour, YYYY-MM-DD (UTC)")],
+    end: Annotated[str | None, typer.Option(help="dernier jour inclus ; défaut : start")] = None,
+    venue: Annotated[str, typer.Option(help="binance_spot ou binance_um")] = "binance_spot",
+    freq: Annotated[str, typer.Option(help="1min, 1h ou 1d")] = "1min",
+    out: Annotated[Path | None, typer.Option(help="fichier CSV ; défaut : data/exports/")] = None,
+    sep: Annotated[str, typer.Option(help="séparateur de colonnes")] = ";",
+    decimal: Annotated[str, typer.Option(help="séparateur décimal")] = ",",
+) -> None:
+    """Exporte des barres en CSV lisible dans Excel (aucun lecteur Parquet requis)."""
+    from quant.data import export
+
+    last = end or start
+    df = export.bars_between(symbol, start, last, venue, freq)
+    tag = start if last == start else f"{start}_{last}"
+    path = out or settings.DATA / "exports" / f"{symbol}_{venue}_{freq}_{tag}.csv"
+    export.to_csv(df, path, sep, decimal)
+    typer.echo(f"{len(df)} lignes écrites dans {path}")
 
 
 costs_app = typer.Typer(help="Modèle de coûts (FR-BT-02).", no_args_is_help=True)
