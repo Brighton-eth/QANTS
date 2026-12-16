@@ -17,6 +17,7 @@ import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 import requests
@@ -96,6 +97,12 @@ def normalize_funding(df: pd.DataFrame) -> pd.DataFrame:
     return df[["ts", "interval_h", "funding_rate"]].sort_values("ts").reset_index(drop=True)
 
 
+def concat_bars(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    """Assemble des barres déjà normalisées : tri, dédoublonnage par ts."""
+    df = pd.concat(frames, ignore_index=True)
+    return df.sort_values("ts").drop_duplicates("ts").reset_index(drop=True)
+
+
 def month_bounds_ms(month: str) -> tuple[int, int]:
     """Premier et dernier open_time (ms) des barres 1 min d'un mois 'YYYY-MM'."""
     start = pd.Timestamp(f"{month}-01", tz="UTC")
@@ -131,7 +138,21 @@ def klines_archive(symbol: str, months: list[str]) -> tuple[pd.DataFrame, list[s
     ok = _archive_months(urls, dests)
     frames = [read_zip_csv(d.read_bytes(), KLINE_COLS) for d, g in zip(dests, ok, strict=True) if g]
     missing = [m for m, g in zip(months, ok, strict=True) if not g]
-    return normalize_klines(pd.concat(frames, ignore_index=True)), missing
+    return concat_bars(frames), missing
+
+
+def _get_json(session: requests.Session, url: str, params: dict[str, str | int]) -> list[list[Any]]:
+    """GET avec relances : erreurs réseau, 429 et 418 traités par attente exponentielle."""
+    for attempt in range(8):
+        try:
+            r = session.get(url, params=params, timeout=30)
+        except requests.RequestException:
+            r = None
+        if r is not None and r.status_code == 200:
+            data: list[list[Any]] = r.json()
+            return data
+        time.sleep(min(60, 2**attempt))
+    raise RuntimeError(f"échec après 8 tentatives : {url} {params}")
 
 
 def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFrame:
@@ -150,13 +171,7 @@ def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFra
             "endTime": last,
             "limit": 1000,
         }
-        for attempt in range(6):
-            r = session.get(f"{base}/klines", params=params, timeout=30)
-            if r.status_code == 200:
-                break
-            time.sleep(min(60, 2**attempt))  # 429 / 418 : attente exponentielle
-        r.raise_for_status()
-        batch = r.json()
+        batch = _get_json(session, f"{base}/klines", params)
         if not batch:
             break
         rows.extend(batch)
@@ -187,7 +202,7 @@ def klines_api(
             missing.append(m)
         if progress:
             progress(f"{symbol} {m} : {len(df):,} barres")
-    return normalize_klines(pd.concat(frames, ignore_index=True)), missing
+    return concat_bars(frames), missing
 
 
 def funding_archive(symbol: str, months: list[str]) -> pd.DataFrame:

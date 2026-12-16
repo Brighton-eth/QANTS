@@ -84,3 +84,11 @@ def test_month_bounds() -> None:
     assert pd.Timestamp(start, unit="ms", tz="UTC") == pd.Timestamp("2024-02-01", tz="UTC")
     assert pd.Timestamp(last, unit="ms", tz="UTC") == pd.Timestamp("2024-02-29 23:59", tz="UTC")
     assert (last - start) // binance.MINUTE_MS + 1 == 29 * 1440
+
+
+def test_concat_bars_keeps_schema() -> None:
+    a = binance.normalize_klines(pd.DataFrame([ROW_2024]))
+    b = binance.normalize_klines(pd.DataFrame([ROW_2025, ROW_2024]))
+    out = binance.concat_bars([b, a])
+    assert list(out.columns) == binance.BAR_COLS and len(out) == 2
+    assert out["ts"].is_monotonic_increasing
