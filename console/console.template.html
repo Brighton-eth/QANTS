@@ -150,9 +150,24 @@ dl>:nth-child(-n+2){border-top:0}
 .empty{border:1px dashed var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
 code{font-size:11px;background:var(--bg);border:1px solid var(--bord);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
 </style>
+<style>
+.seg2{display:flex;gap:4px;flex-wrap:wrap}
+.seg2 button{font:inherit;font-weight:700;font-size:12px;min-height:30px;padding:0 10px;border:1px solid var(--bord);border-radius:9999px;background:none;color:var(--txt2);cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+svg.px{width:100%;height:220px;display:block;touch-action:none;cursor:crosshair}
+svg.px text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
+.pxinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:6px 12px}
+.pxinfo div{display:flex;flex-direction:column}.pxinfo b{font-variant-numeric:tabular-nums}
+</style>
     <section class="view body" id="v-donnees">
+     <article class="card" id="pxCard"><div class="chead"><div><h2 id="pxTitle">Prix et volume</h2><p class="xs ter" id="pxSub"></p></div></div>
+      <div class="seg2" id="pxInst"></div><div class="seg2" id="pxRange"></div>
+      <svg class="px" id="pxChart" role="img" aria-label="Cours de clôture et volume"></svg>
+      <div class="pxinfo xs" id="pxInfo"></div>
+      <p class="xs ter">Touchez ou survolez le graphique pour lire une date. Pour la minute près, exportez un CSV lisible dans Excel : <code id="pxCmd"></code></p>
+     </article>
      <div id="instCards" style="display:flex;flex-direction:column;gap:14px"></div>
-     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>python -m quant.ingest_dukascopy</code></p></div>
+     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>quant data dukascopy</code></p></div>
     </section>
 
 <style>
@@ -165,6 +180,28 @@ li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}
 li.now .dot{background:var(--accent);border-color:var(--accent);color:#00202F}
 .step{display:flex;flex-direction:column;gap:4px;padding-top:4px}
 </style>
+<style>
+.pbar{height:8px;border-radius:9999px;background:var(--card2);overflow:hidden}.pbar i{display:block;height:100%;background:var(--vert);border-radius:9999px}
+.big{font-size:32px;line-height:36px;font-weight:800;font-variant-numeric:tabular-nums}
+ul.tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+ul.tasks li{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start}
+ul.tasks .ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--bord);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;color:var(--nuit)}
+ul.tasks li.ok .ck{background:var(--vert);border-color:var(--vert)}
+ul.tasks li.ok .tt{color:var(--txt2)}
+a.pr{font-size:11px;font-weight:700;color:var(--accent);text-decoration:none;background:var(--accent-soft);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.epic.cur{border-color:var(--accent)}
+.mg{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 10px;align-items:baseline}
+</style>
+    <section class="view body" id="v-avancement">
+     <article class="card"><div class="chead"><div><h2>Avancement du développement</h2><p class="xs ter" id="avSub"></p></div><span class="bdg b-b" id="avCur"></span></div>
+      <div style="display:flex;align-items:baseline;gap:8px"><span class="big" id="avPct"></span><span class="sec xs" id="avCount"></span></div>
+      <div class="pbar"><i id="avBar"></i></div>
+      <div id="avEpicsMini" style="display:flex;gap:3px"></div>
+     </article>
+     <div id="avEpics" style="display:flex;flex-direction:column;gap:14px"></div>
+     <article class="card"><div class="chead"><div><h2>Dernières livraisons</h2><p class="xs ter">Pull requests fusionnées dans main</p></div></div><div class="mg xs" id="avMerges"></div></article>
+    </section>
+
     <section class="view body" id="v-plan">
      <article class="card"><div class="chead"><div><h2>Six phases verrouillées</h2><p class="xs ter">Aucun euro engagé avant la phase 5</p></div></div><ol class="road" id="road"></ol></article>
      <p class="xs ter" id="src">Données : archives publiques Binance (data.binance.vision), barres spot de 1 minute et funding des perpétuels USDⓈ-M.</p>
@@ -183,6 +220,7 @@ nav.tabs a[aria-current=page]{color:var(--accent);background:var(--accent-soft)}
     <a href="#cockpit" data-v="cockpit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>Cockpit</a>
     <a href="#signaux" data-v="signaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Signaux</a>
     <a href="#donnees" data-v="donnees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Données</a>
+    <a href="#avancement" data-v="avancement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Avancement</a>
     <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M5 5h11l-2 3.5L16 12H5"/></svg>Plan</a>
    </nav>
    <div style="background:var(--card)"><div class="homebar" aria-hidden="true"></div></div>
@@ -238,8 +276,8 @@ const okCrypto = crypto.every(i => i.status === 'ok');
 const SYS = [
  ['Données crypto', okCrypto ? ['b-s', `${nf(bars / 1e6, 2)} M barres`] : ['b-a', 'À revoir']],
  ['Données forex', D.pending.length ? ['b-d', 'Bloqué'] : ['b-s', 'Chargé']],
- ['Régimes de marché', ['b-s', 'Actif']],
- ['Coûts de transaction', ['b-n', 'À modéliser']],
+ ['Régimes de marché', ['b-s', 'Walk-forward']],
+ ['Coûts de transaction', ['b-s', 'Modélisés']],
  ['Signaux validés', ['b-n', '0 sur 3 en file']],
  ['Exécution', ['b-n', 'Phase 5']],
 ];
@@ -302,7 +340,7 @@ else document.getElementById('forexEmpty').hidden = true;
 /* ---------- plan ---------- */
 const PH = [
  ['Cadrage', 'semaines 1 à 2', 'done', 'Document de cadrage et fondements mathématiques'],
- ['Données', 'semaines 3 à 6', 'now', `Crypto validée (${nf(bars)} barres) ; forex et coûts à terminer`],
+ ['Données', 'semaines 3 à 6', 'now', `Crypto validée (${nf(bars)} barres), coûts modélisés ; forex en attente d'une source`],
  ['Recherche', 'semaines 7 à 14', '', '20 à 30 hypothèses ; 3 signaux indépendants rentables hors échantillon'],
  ['Modèle unique', 'semaines 15 à 18', '', 'Sharpe net supérieur à 1, perte max sous 15 %'],
  ['Paper trading', 'semaines 19 à 24', '', 'Performance réelle ≥ 50 % du backtest'],
@@ -310,8 +348,82 @@ const PH = [
 ];
 document.getElementById('road').innerHTML = PH.map((p, i) => `<li class="${p[2]}"><span class="dot">${p[2] === 'done' ? '✓' : i}</span><div class="step"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>Phase ${i} · ${esc(p[0])}</h3>${p[2] === 'now' ? '<span class="bdg b-b">En cours</span>' : ''}</div><p class="xs ter">${esc(p[1])}</p><p class="xs sec">${esc(p[3])}</p></div></li>`).join('');
 
+/* ---------- avancement ---------- */
+const P = D.progress;
+if (P) {
+ const pc = P.total ? P.done / P.total : 0;
+ const md = t => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>');
+ const prLink = n => P.repo ? `<a class="pr" href="${esc(P.repo)}/pull/${n}" target="_blank" rel="noopener">PR ${n}</a>` : `<span class="pr">PR ${n}</span>`;
+ document.getElementById('avPct').textContent = pct(pc);
+ document.getElementById('avCount').textContent = `${P.done} tâches livrées sur ${P.total}`;
+ document.getElementById('avBar').style.width = `${pc * 100}%`;
+ document.getElementById('avCur').textContent = P.current ? `En cours : ${P.current}` : 'Terminé';
+ document.getElementById('avSub').textContent = `Plan de livraison du PRD · mis à jour le ${D.generated}`;
+ const ep = P.epics.filter(e => e.total);
+ document.getElementById('avEpicsMini').innerHTML = ep.map(e => `<div title="${esc(e.id)} : ${e.done}/${e.total}" style="flex:${e.total};display:flex;flex-direction:column;gap:3px"><div class="pbar" style="height:6px"><i style="width:${e.done / e.total * 100}%;${e.id === P.current ? 'background:var(--accent)' : ''}"></i></div><span class="xs ter" style="text-align:center">${esc(e.id.replace('EPIC-', ''))}</span></div>`).join('');
+ document.getElementById('avEpics').innerHTML = ep.map(e => {
+  const st = e.done === e.total ? ['b-s', 'Terminé'] : e.id === P.current ? ['b-b', 'En cours'] : e.done ? ['b-a', 'Partiel'] : ['b-n', 'À venir'];
+  return `<article class="card epic ${e.id === P.current ? 'cur' : ''}"><div class="chead"><div><h2>${esc(e.id)} · ${md(e.title)}</h2><p class="xs ter">${e.done} sur ${e.total} tâches</p></div><span class="bdg ${st[0]}">${st[1]}</span></div>
+  <div class="pbar"><i style="width:${e.done / e.total * 100}%"></i></div>
+  ${e.goal ? `<p class="xs sec"><b>Terminé quand :</b> ${md(e.goal)}</p>` : ''}
+  <ul class="tasks">${e.tasks.map(t => `<li class="${t.done ? 'ok' : ''}"><span class="ck">${t.done ? '✓' : ''}</span><span class="xs tt"><b>${esc(t.id)}</b> ${md(t.title)}</span><span style="display:flex;gap:4px">${t.prs.map(prLink).join('')}</span></li>`).join('')}</ul></article>`;
+ }).join('');
+ document.getElementById('avMerges').innerHTML = P.merges.length ? P.merges.slice(0, 12).map(m => `<span class="ter num">${esc(dshort(m.date))}</span><span>${prLink(m.pr)} ${md(m.title)}</span>`).join('') : '<span class="ter">Aucune fusion trouvée dans l’historique git.</span><span></span>';
+} else document.getElementById('v-avancement').innerHTML = '<div class="empty"><h3>Avancement indisponible</h3><p class="xs sec">PRD.md introuvable au moment de <code>quant console build</code>.</p></div>';
+
+/* ---------- données : prix et volume ---------- */
+const PX = D.prices || {};
+const pxSyms = Object.keys(PX);
+let pxCur = pxSyms[0], pxRange = '1a', pxSel = null;
+const RANGES = [['30j', '30 j (horaire)'], ['1a', '1 an'], ['tout', 'Tout']];
+const cmp = (v, d) => nf(v, v >= 1000 ? 0 : v >= 10 ? 2 : 4);
+const vfmt = v => v >= 1e9 ? nf(v / 1e9, 1) + ' G' : v >= 1e6 ? nf(v / 1e6, 1) + ' M' : v >= 1e3 ? nf(v / 1e3, 1) + ' k' : nf(v, 0);
+function pxSeries() {
+ const p = PX[pxCur]; if (pxRange === '30j') return p.hourly;
+ const d = p.daily, k = pxRange === '1a' ? Math.max(0, d.t.length - 365) : 0;
+ return Object.fromEntries(Object.entries(d).map(([a, b]) => [a, b.slice(k)]));
+}
+const lbl = t => t.length > 10 ? `${dshort(t.slice(0, 10))}, ${+t.slice(11, 13)} h UTC` : `${dshort(t)} ${t.slice(0, 4)}`;
+function pxInfo(s, i) {
+ const ch = i > 0 ? s.c[i] / s.c[i - 1] - 1 : null;
+ document.getElementById('pxInfo').innerHTML = [['Date', lbl(s.t[i])], ['Clôture', cmp(s.c[i])], ['Plus haut', cmp(s.h[i])], ['Plus bas', cmp(s.l[i])], ['Volume', vfmt(s.v[i])], ['Variation', ch == null ? '—' : (ch > 0 ? '+' : '−') + nf(Math.abs(ch) * 100, 2) + ' %']].map(r => `<div><span class="ter">${r[0]}</span><b>${esc(r[1])}</b></div>`).join('');
+}
+function renderPrices() {
+ if (!pxCur) { document.getElementById('pxCard').hidden = true; return; }
+ const svg = document.getElementById('pxChart'), s = pxSeries(), n = s.t.length;
+ const W = svg.clientWidth || 320, H = 220, L = 46, R = 6, T = 10, B = 22, VH = 44, PH = H - T - B - VH - 8;
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+ const lo = Math.min(...s.l), hi = Math.max(...s.h), vmax = Math.max(...s.v) || 1;
+ const X = i => L + (n > 1 ? i * (W - L - R) / (n - 1) : 0), Y = v => T + (1 - (v - lo) / (hi - lo || 1)) * PH;
+ const vb = T + PH + 8 + VH, bw = Math.max(1, (W - L - R) / n - .5);
+ const ticks = [lo, (lo + hi) / 2, hi];
+ let g = ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--bord)"/><text x="${L - 5}" y="${Y(t) + 4}" text-anchor="end">${esc(cmp(t))}</text>`).join('');
+ g += `<path d="M${X(0)} ${Y(s.h[0])}${s.h.map((v, i) => `L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}${s.l.map((v, i) => [i, v]).reverse().map(([i, v]) => `L${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}Z" fill="var(--accent-soft)" opacity=".7"/>`;
+ g += `<path d="${s.c.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
+ g += s.v.map((v, i) => `<rect x="${(X(i) - bw / 2).toFixed(1)}" y="${(vb - v / vmax * VH).toFixed(1)}" width="${bw.toFixed(1)}" height="${(v / vmax * VH).toFixed(1)}" fill="var(--muted)"/>`).join('');
+ g += `<text x="${L - 5}" y="${vb - VH + 9}" text-anchor="end">${esc(vfmt(vmax))}</text>`;
+ const xl = i => pxRange === '30j' ? dshort(s.t[i].slice(0, 10)) : pxRange === '1a' ? `${MOIS[+s.t[i].slice(5, 7) - 1]} ${s.t[i].slice(2, 4)}` : s.t[i].slice(0, 4);
+ [...new Set([0, 1, 2, 3].map(k => Math.round(k * (n - 1) / 3)))].forEach((i, k) => { g += `<text x="${X(i)}" y="${H - 5}" text-anchor="${['start', 'middle', 'middle', 'end'][k]}">${esc(xl(i))}</text>`; });
+ const sel = pxSel == null || pxSel >= n ? n - 1 : pxSel;
+ g += `<line id="pxCur" x1="${X(sel)}" x2="${X(sel)}" y1="${T}" y2="${vb}" stroke="var(--txt3)" stroke-dasharray="3 3"/><circle id="pxDot" cx="${X(sel)}" cy="${Y(s.c[sel])}" r="3.5" fill="var(--vert)"/>`;
+ svg.innerHTML = g;
+ pxInfo(s, sel);
+ const move = ev => { const r = svg.getBoundingClientRect(), x = (ev.clientX - r.left) * W / r.width; const i = Math.max(0, Math.min(n - 1, Math.round((x - L) / ((W - L - R) / Math.max(1, n - 1))))); pxSel = i;
+  const c = document.getElementById('pxCur'), d = document.getElementById('pxDot'); c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); d.setAttribute('cx', X(i)); d.setAttribute('cy', Y(s.c[i])); pxInfo(s, i); pxCmd(s, i); };
+ svg.onpointermove = move; svg.onpointerdown = move;
+ const p = PX[pxCur];
+ document.getElementById('pxTitle').textContent = `${NAME[pxCur] || pxCur} · prix et volume`;
+ document.getElementById('pxSub').textContent = `${pxRange === '30j' ? 'Barres horaires, 30 derniers jours' : 'Clôtures journalières UTC'} · ${mo(p.daily.t[0].slice(0, 7))} → ${dshort(p.daily.t.at(-1))} ${p.daily.t.at(-1).slice(0, 4)}`;
+ pxCmd(s, sel);
+}
+function pxCmd(s, i) { document.getElementById('pxCmd').textContent = `quant data export ${pxCur} --start ${s.t[i].slice(0, 10)}`; }
+const seg = (id, items, get, set) => { const el = document.getElementById(id); el.innerHTML = items.map(([k, l]) => `<button type="button" data-k="${esc(k)}" aria-pressed="${k === get()}">${esc(l)}</button>`).join('');
+ el.onclick = ev => { const b = ev.target.closest('button'); if (!b) return; set(b.dataset.k); pxSel = null; for (const x of el.children) x.setAttribute('aria-pressed', String(x.dataset.k === b.dataset.k)); renderPrices(); }; };
+seg('pxInst', pxSyms.map(k => [k, NAME[k] || k]), () => pxCur, k => { pxCur = k; });
+seg('pxRange', RANGES, () => pxRange, k => { pxRange = k; });
+
 /* ---------- navigation ---------- */
-const VIEWS = {cockpit: ['Cockpit', 'Recherche · aucun capital engagé'], signaux: ['Signaux', 'Hypothèses et premières mesures'], donnees: ['Données', 'Contrôle qualité automatique'], plan: ['Plan', 'Phase 1 · Données']};
+const VIEWS = {cockpit: ['Cockpit', 'Recherche · aucun capital engagé'], signaux: ['Signaux', 'Hypothèses et premières mesures'], donnees: ['Données', 'Contrôle qualité automatique'], avancement: ['Avancement', P ? `${P.done} tâches sur ${P.total} · ${P.current || 'terminé'}` : 'Plan de livraison'], plan: ['Plan', 'Phase 1 · Données']};
 function route() {
  const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'cockpit';
  for (const k in VIEWS) document.getElementById('v-' + k).classList.toggle('on', k === v);
@@ -320,9 +432,10 @@ function route() {
  document.getElementById('vsub').textContent = VIEWS[v][1];
  document.getElementById('scroller').scrollTop = 0;
  if (v === 'signaux') renderSignaux();
+ if (v === 'donnees') renderPrices();
 }
 addEventListener('hashchange', route);
-const roCharts = new ResizeObserver(() => { if (document.getElementById('v-signaux').classList.contains('on')) renderSignaux(); });
+const roCharts = new ResizeObserver(() => { if (document.getElementById('v-signaux').classList.contains('on')) renderSignaux(); if (document.getElementById('v-donnees').classList.contains('on')) renderPrices(); });
 roCharts.observe(document.getElementById('scroller'));
 renderRegime();
 route();

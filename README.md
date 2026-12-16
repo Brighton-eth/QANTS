@@ -22,7 +22,7 @@ uv run quant data update                   # chaque jour : ajoute les journées 
 uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
 uv run quant regimes                       # -> data/reports/regimes.json
-uv run quant console build                 # -> console/index.html
+uv run quant console build                 # -> console/index.html (Avancement, prix, qualité)
 uv run quant features build ETHUSDT       # features causales (cache data/features/<hash>/)
 uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
@@ -37,6 +37,17 @@ Anciens fichiers à plat de la phase 1 (`data/parquet/`) : `uv run quant data mi
 ```bash
 uv run quant data query "SELECT instrument, venue, count(*) FROM bars GROUP BY ALL"
 ```
+
+Lire les données sans lecteur Parquet : export CSV pour Excel (séparateur « ; », virgule
+décimale), dans `data/exports/`.
+
+```bash
+uv run quant data export BTCUSDT --start 2026-12-15                         # une journée, 1 min
+uv run quant data export ETHUSDT --start 2026-11-01 --end 2026-11-30 --freq 1h
+```
+
+La console (`console/index.html`, à ouvrir dans un navigateur) montre l'avancement du plan de
+livraison, lu dans `PRD.md` et l'historique git, et le prix et le volume de chaque instrument.
 
 ## Qualité
 
