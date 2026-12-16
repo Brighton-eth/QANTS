@@ -59,6 +59,45 @@ def data_binance(
             typer.echo(f"{inst.symbol} : {len(f):,} taux de funding")
 
 
+@data_app.command("update")
+def data_update(
+    source: Annotated[str, typer.Option(help="archive (journalières) ou api")] = "archive",
+    run_qa: Annotated[
+        bool, typer.Option("--qa/--no-qa", help="Relancer le contrôle qualité ensuite")
+    ] = True,
+) -> None:
+    """Ajoute les journées complètes manquantes jusqu'à hier (UTC), puis relance quant qa."""
+    from datetime import UTC, datetime
+    from functools import partial
+
+    from quant.data import binance, store, update
+
+    if source not in ("archive", "api"):
+        raise typer.BadParameter("source : archive ou api")
+    today = datetime.now(UTC).date()
+    get = binance.klines_day_archive if source == "archive" else binance.klines_day_api
+    for inst in settings.instruments().of_kind("crypto"):
+        venues = ["binance_spot"] + (["binance_um"] if inst.perp else [])
+        for venue in venues:
+            if not store.has_bars(inst.symbol, venue=venue):
+                typer.echo(f"{inst.symbol} [{venue}] : aucune série, lancer « quant data binance »")
+                continue
+            old = store.read_bars(inst.symbol, venue=venue)
+            if "venue" not in old.columns:
+                old["venue"] = venue
+            df, added, missing = update.update_series(
+                old, today, partial(get, inst.symbol, venue=venue)
+            )
+            if added:
+                store.write_bars(inst.symbol, df, venue=venue)
+            msg = f"{inst.symbol} [{venue}] : +{len(df) - len(old):,} barres, {len(added)} jour(s)"
+            if missing:
+                msg += f" ; {missing[0]} pas encore publié"
+            typer.echo(msg)
+    if run_qa:
+        qa()
+
+
 @data_app.command("dukascopy")
 def data_dukascopy(
     symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces paires")] = None,

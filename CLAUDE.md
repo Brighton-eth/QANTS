@@ -9,7 +9,7 @@ Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
 - Qualité : `uv run ruff check . && uv run ruff format --check . && uv run mypy src`
 - Configuration : `uv run quant config check`
 - Données : `uv run quant data binance` (ou `--source api --no-funding`), `uv run quant data dukascopy`, puis `uv run quant qa`
-  (`quant data update` arrive en T-1.3)
+- Mise à jour quotidienne : `uv run quant data update` (ou `--source api`)
 - Console : `uv run quant console build`
 
 ## Règles non négociables
