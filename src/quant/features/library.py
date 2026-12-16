@@ -1,0 +1,106 @@
+"""Bibliothèque de features causales (FR-FEAT-01).
+
+Panel attendu : index ts (UTC, début de barre 1 min, trié), colonnes ``close`` et selon
+la feature ``funding_rate`` (dernier taux connu à t), ``perp_close`` (perpétuel),
+``lead_close`` (actif meneur, BTC pour ETH). La valeur à t utilise la clôture de t,
+connue à la fin de la barre : la décision se prend à la clôture de t (règle 3).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from quant.features.registry import feature
+
+
+def _logret(close: pd.Series, h: int) -> pd.Series:
+    return np.log(close / close.shift(h))
+
+
+def _frame(s: pd.Series) -> pd.DataFrame:
+    return s.to_frame("")
+
+
+@feature("ret", h=1)
+def ret(p: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Rendement log sur les h dernières minutes."""
+    return _frame(_logret(p["close"], h))
+
+
+@feature("vol_ewma", halflife=60)
+def vol_ewma(p: pd.DataFrame, halflife: int) -> pd.DataFrame:
+    """Volatilité 1 min EWMA (racine de la moyenne exponentielle des r²)."""
+    r = _logret(p["close"], 1)
+    return _frame(np.sqrt((r**2).ewm(halflife=halflife, adjust=False, ignore_na=True).mean()))
+
+
+@feature("ret_z", h=30, window=1440)
+def ret_z(p: pd.DataFrame, h: int, window: int) -> pd.DataFrame:
+    """Rendement sur h minutes normalisé par sa moyenne et son écart-type glissants passés."""
+    r = _logret(p["close"], h)
+    m = r.rolling(window, min_periods=window // 2).mean()
+    s = r.rolling(window, min_periods=window // 2).std()
+    return _frame((r - m) / s)
+
+
+@feature("vol_z", halflife=60, window=10080)
+def vol_z(p: pd.DataFrame, halflife: int, window: int) -> pd.DataFrame:
+    """Volatilité EWMA relative à sa moyenne glissante (log)."""
+    v = np.log(vol_ewma(p, halflife)[""].replace(0, np.nan))
+    m = v.rolling(window, min_periods=window // 2).mean()
+    s = v.rolling(window, min_periods=window // 2).std()
+    return _frame((v - m) / s)
+
+
+@feature("hour_fourier", k=3)
+def hour_fourier(p: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Heure UTC encodée en Fourier : sin et cos de 2πj·h/24, j = 1..k."""
+    idx = pd.DatetimeIndex(p.index)
+    h = (idx.hour + idx.minute / 60).to_numpy()
+    cols = {}
+    for j in range(1, k + 1):
+        cols[f"sin{j}"] = np.sin(2 * np.pi * j * h / 24)
+        cols[f"cos{j}"] = np.cos(2 * np.pi * j * h / 24)
+    return pd.DataFrame(cols, index=p.index)
+
+
+@feature("dow_fourier", k=2)
+def dow_fourier(p: pd.DataFrame, k: int) -> pd.DataFrame:
+    """Jour de semaine (et heure) encodé en Fourier sur une période de 7 jours."""
+    idx = pd.DatetimeIndex(p.index)
+    d = (idx.day_of_week + idx.hour / 24).to_numpy()
+    cols = {}
+    for j in range(1, k + 1):
+        cols[f"sin{j}"] = np.sin(2 * np.pi * j * d / 7)
+        cols[f"cos{j}"] = np.cos(2 * np.pi * j * d / 7)
+    return pd.DataFrame(cols, index=p.index)
+
+
+@feature("funding", needs=("funding_rate",), days=30)
+def funding(p: pd.DataFrame, days: int) -> pd.DataFrame:
+    """Dernier taux de funding connu et son z-score sur les ``days`` derniers jours.
+
+    Chaque taux est pondéré par sa durée de validité (série minute reportée).
+    """
+    f = p["funding_rate"]
+    w = days * 1440
+    m = f.rolling(w, min_periods=w // 3).mean()
+    s = f.rolling(w, min_periods=w // 3).std()
+    return pd.DataFrame({"rate": f, "z": (f - m) / s}, index=p.index)
+
+
+@feature("basis", needs=("close", "perp_close"), window=1440)
+def basis(p: pd.DataFrame, window: int) -> pd.DataFrame:
+    """Écart log perpétuel/spot et son z-score glissant."""
+    b = np.log(p["perp_close"] / p["close"])
+    m = b.rolling(window, min_periods=window // 2).mean()
+    s = b.rolling(window, min_periods=window // 2).std()
+    return pd.DataFrame({"level": b, "z": (b - m) / s}, index=p.index)
+
+
+@feature("lead_ret", needs=("close", "lead_close"), h=5)
+def lead_ret(p: pd.DataFrame, h: int) -> pd.DataFrame:
+    """Lead-lag : rendement passé du meneur (BTC) et écart avec celui de l'actif."""
+    lr = _logret(p["lead_close"], h)
+    return pd.DataFrame({"lead": lr, "gap": lr - _logret(p["close"], h)}, index=p.index)

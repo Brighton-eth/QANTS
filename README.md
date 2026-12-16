@@ -23,6 +23,7 @@ uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
 uv run quant regimes                       # -> data/reports/regimes.json
 uv run quant console build                 # -> console/index.html
+uv run quant features build ETHUSDT       # features causales (cache data/features/<hash>/)
 uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
 ```
@@ -55,4 +56,5 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 | `src/quant/regimes/` | M4 HMM, filtrage forward | fait ; walk-forward en T-2.4 |
 | `src/quant/lab/` | M5 laboratoire | aperçu exploratoire seulement |
 | `src/quant/reports/` | M10 console | fait |
-| `features/`, `labels/`, `backtest/`, `combine/`, `risk/`, `execution/`, `ops/` | M3, M6 à M9, M11 | vides : EPIC-2 et suivants |
+| `src/quant/features/` | M3 features causales | fait (T-2.1, T-2.2) : `quant features list|build` |
+| `labels/`, `backtest/`, `combine/`, `risk/`, `execution/`, `ops/` | M3, M6 à M9, M11 | vides : EPIC-2 et suivants |

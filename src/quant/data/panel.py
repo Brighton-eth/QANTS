@@ -1,0 +1,47 @@
+"""Assemble le panel d'entrée des features pour un instrument (I/O, NFR-1).
+
+Colonnes : close, high, low, volume (spot) ; funding_rate (dernier taux publié à t) ;
+perp_close (perpétuel) ; lead_close (BTCUSDT pour les autres cryptos). Les colonnes
+dont la source manque sont absentes. Index : ts, grille minute alignée sur le spot.
+"""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from quant.data import store
+
+LEAD = "BTCUSDT"
+
+
+def asof_funding(index: pd.DatetimeIndex, funding: pd.DataFrame) -> pd.Series:
+    """Taux connu à chaque barre : dernier paiement d'horodatage <= ts (jamais le suivant)."""
+    f = funding.sort_values("ts")
+    left = pd.DataFrame({"ts": index})
+    out = pd.merge_asof(left, f[["ts", "funding_rate"]], on="ts", direction="backward")
+    return pd.Series(out["funding_rate"].to_numpy(), index=index, name="funding_rate")
+
+
+def build_panel(
+    symbol: str, start: str | None = None, end: str | None = None, lead: str | None = LEAD
+) -> pd.DataFrame:
+    bars = store.read_bars(symbol, ["ts", "close", "high", "low", "volume"], start=start, end=end)
+    panel = bars.set_index("ts")
+    idx = pd.DatetimeIndex(panel.index)
+    if store.has_funding(symbol):
+        panel["funding_rate"] = asof_funding(idx, store.read_funding(symbol))
+    if store.has_bars(symbol, venue="binance_um"):
+        perp = store.read_bars(symbol, ["ts", "close"], "binance_um", start, end).set_index("ts")
+        panel["perp_close"] = perp["close"].reindex(idx)
+    if lead and lead != symbol and store.has_bars(lead):
+        ld = store.read_bars(lead, ["ts", "close"], start=start, end=end).set_index("ts")
+        panel["lead_close"] = ld["close"].reindex(idx)
+    return panel
+
+
+def fingerprint(panel: pd.DataFrame) -> str:
+    """Empreinte légère des données d'entrée (taille, bornes, colonnes, somme des clôtures)."""
+    return (
+        f"{len(panel)}|{panel.index[0]}|{panel.index[-1]}|{','.join(panel.columns)}|"
+        f"{float(panel['close'].sum()):.6f}"
+    )
