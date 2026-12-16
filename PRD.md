@@ -311,10 +311,10 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-2 · Features et étiquettes (semaines 2 à 3).** Terminé quand : chaque feature et étiquette passe son test de causalité.
 
-- [ ] T-2.1 Bibliothèque de features causales et cache par hash (FR-FEAT-01, 03)
-- [ ] T-2.2 Suite `tests/causalite/` : perturbation du futur générique, appliquée à toute fonction enregistrée
+- [x] T-2.1 Bibliothèque de features causales et cache par hash (FR-FEAT-01, 03)
+- [x] T-2.2 Suite `tests/causalite/` : perturbation du futur générique, appliquée à toute fonction enregistrée
 - [x] T-2.3 Étiquetage triple barrière et cible rendement/volatilité (FR-LAB-03)
-- [ ] T-2.4 Régimes en walk-forward, versionnés (FR-REG-03)
+- [x] T-2.4 Régimes en walk-forward, versionnés (FR-REG-03)
 
 **EPIC-3 · Laboratoire de recherche (semaines 3 à 5).** Terminé quand : une hypothèse factice sans signal réel obtient un DSR inférieur à 0,5, et une hypothèse synthétique avec signal injecté le détecte.
 
@@ -322,7 +322,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 - [ ] T-3.2 Registre des essais, jamais effacé (FR-LAB-02)
 - [ ] T-3.3 IC par horizon et par régime (FR-LAB-04)
 - [ ] T-3.4 Walk-forward purgé avec embargo, bloc final verrouillé (FR-LAB-05)
-- [ ] T-3.5 Métriques : Sharpe, PSR, Sharpe déflaté, MinTRL (FR-LAB-06)
+- [x] T-3.5 Métriques : Sharpe, PSR, Sharpe déflaté, MinTRL (FR-LAB-06)
 - [ ] T-3.6 Verdict et rapport par hypothèse, page console (FR-LAB-07, FR-UI-03)
 
 **EPIC-4 · Moteur de backtest (semaines 4 à 6).** Terminé quand : mode vectorisé et mode événementiel concordent à 0,1 % sur un signal de référence.
