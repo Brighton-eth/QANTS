@@ -173,15 +173,17 @@ def run() -> dict[str, Any]:
     cfg = settings.instruments()
     rep: dict[str, Any] = {"instruments": [], "funding": []}
     for inst in cfg.instruments:
-        if not store.has_bars(inst.symbol):
+        if not store.has_bars(inst.symbol, venue=inst.venue):
             continue
         rep["instruments"].append(
-            check_bars(store.read_bars(inst.symbol), inst.symbol, inst.kind == "forex")
+            check_bars(
+                store.read_bars(inst.symbol, venue=inst.venue), inst.symbol, inst.kind == "forex"
+            )
         )
         if inst.perp and store.has_bars(inst.symbol, venue="binance_um"):
             um = store.read_bars(inst.symbol, venue="binance_um")
             rep["instruments"].append(check_bars(um, f"{inst.symbol}-PERP", forex=False))
-        if inst.funding and store.funding_path(inst.symbol).exists():
+        if inst.funding and store.has_funding(inst.symbol):
             rep["funding"].append(check_funding_df(store.read_funding(inst.symbol), inst.symbol))
     settings.ensure_dirs()
     (settings.REPORTS / "quality.json").write_text(json.dumps(rep, indent=1))

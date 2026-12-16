@@ -111,8 +111,27 @@ def data_dukascopy(
             continue
         assert inst.price_factor is not None
         df = dukascopy.bars(inst.symbol, inst.price_factor, cfg.period.start, cfg.period.end)
-        store.write_bars(inst.symbol, df)
+        store.write_bars(inst.symbol, df, venue=inst.venue)
         typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min")
+
+
+@data_app.command("migrate")
+def data_migrate() -> None:
+    """Convertit les fichiers à plat de data/parquet/ en partitions mensuelles (une fois)."""
+    from quant.data import store
+
+    for x in store.migrate_flat(settings.STORE) or ["rien à migrer dans data/parquet/"]:
+        typer.echo(x)
+
+
+@data_app.command("query")
+def data_query(
+    sql: Annotated[str, typer.Argument(help="SQL DuckDB sur les vues bars et funding")],
+) -> None:
+    """Exemple : quant data query "SELECT instrument, count(*) FROM bars GROUP BY 1"."""
+    from quant.data import store
+
+    typer.echo(store.query(sql).to_string(max_rows=50))
 
 
 @app.command("qa")

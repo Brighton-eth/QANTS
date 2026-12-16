@@ -79,7 +79,7 @@ def explore_crypto(sym: str, bars: pd.DataFrame, f: pd.DataFrame) -> dict[str, A
 def run() -> dict[str, Any]:
     out: dict[str, Any] = {"crypto": []}
     for inst in settings.instruments().of_kind("crypto"):
-        if store.has_bars(inst.symbol) and store.funding_path(inst.symbol).exists():
+        if store.has_bars(inst.symbol) and store.has_funding(inst.symbol):
             out["crypto"].append(
                 explore_crypto(
                     inst.symbol,
