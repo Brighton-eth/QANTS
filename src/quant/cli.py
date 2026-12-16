@@ -134,11 +134,11 @@ def data_histdata(
         written = store.write_bars(inst.symbol, df, venue="histdata")
         months = histdata.coverage(df)
         missing = [m for m in cfg.period.months() if m not in months]
-        typer.echo(
-            f"{inst.symbol} : {len(df):,} barres, {months[0]} -> {months[-1]}, "
-            f"{len(written)} mois écrits"
-            + (f" ; {len(missing)} mois manquants, dont {', '.join(missing[:3])}" if missing else "")
-        )
+        msg = f"{inst.symbol} : {len(df):,} barres, {months[0]} -> {months[-1]}"
+        msg += f", {len(written)} mois écrits"
+        if missing:
+            msg += f" ; {len(missing)} mois manquants, dont {', '.join(missing[:3])}"
+        typer.echo(msg)
 
 
 @data_app.command("oanda")
