@@ -1,0 +1,207 @@
+"""Ingestion Binance (FR-ING-01, FR-ING-04).
+
+Deux sources pour les barres spot 1 min, au même schéma :
+- ``archive`` : archives mensuelles data.binance.vision (zip CSV), source de référence ;
+- ``api`` : API publique data-api.binance.vision (/klines), utile quand les archives
+  sont inaccessibles. Le funding des perpétuels n'est disponible que par les archives.
+
+Horodatages en UTC, début de barre. Binance publie en microsecondes pour le spot
+depuis janvier 2025 : ``to_utc`` détecte l'unité valeur par valeur.
+"""
+
+from __future__ import annotations
+
+import io
+import time
+import zipfile
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from quant import settings
+
+KLINE_COLS = [
+    "open_time",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "close_time",
+    "quote_volume",
+    "trades",
+    "taker_buy_base",
+    "taker_buy_quote",
+    "ignore",
+]
+BAR_COLS = [
+    "ts",
+    "open",
+    "high",
+    "low",
+    "close",
+    "volume",
+    "quote_volume",
+    "trades",
+    "taker_buy_base",
+]
+FLOAT_COLS = ["open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base"]
+US_THRESHOLD = 10**14  # au-delà : microsecondes (10**14 ms = an 5138)
+MINUTE_MS = 60_000
+
+
+# ---------------------------------------------------------------- fonctions pures
+
+
+def to_utc(ts: pd.Series) -> pd.Series:
+    """Entiers Binance (ms ou µs) vers horodatages UTC."""
+    ts = ts.astype("int64")
+    ms = ts.where(ts <= US_THRESHOLD, ts // 1000)
+    return pd.to_datetime(ms, unit="ms", utc=True)
+
+
+def read_zip_csv(raw_zip: bytes, names: list[str] | None = None) -> pd.DataFrame:
+    """Lit le CSV d'une archive Binance, avec ou sans ligne d'en-tête."""
+    with zipfile.ZipFile(io.BytesIO(raw_zip)) as z:
+        raw = z.read(z.namelist()[0])
+    first = raw.split(b"\n", 1)[0].decode(errors="ignore")
+    has_header = any(c.isalpha() for c in first)
+    return pd.read_csv(
+        io.BytesIO(raw), header=0 if has_header else None, names=None if has_header else names
+    )
+
+
+def normalize_klines(df: pd.DataFrame) -> pd.DataFrame:
+    """Colonnes Binance brutes vers le schéma des barres."""
+    df = df.copy()
+    df.columns = KLINE_COLS[: len(df.columns)]
+    df["ts"] = to_utc(df["open_time"])
+    out = df[BAR_COLS].astype({c: "float64" for c in FLOAT_COLS})
+    out["trades"] = out["trades"].astype("int64")
+    return out.sort_values("ts").drop_duplicates("ts").reset_index(drop=True)
+
+
+def normalize_funding(df: pd.DataFrame) -> pd.DataFrame:
+    df = df.rename(
+        columns={
+            "calc_time": "ts",
+            "last_funding_rate": "funding_rate",
+            "funding_interval_hours": "interval_h",
+        }
+    )
+    df["ts"] = to_utc(df["ts"])
+    return df[["ts", "interval_h", "funding_rate"]].sort_values("ts").reset_index(drop=True)
+
+
+def month_bounds_ms(month: str) -> tuple[int, int]:
+    """Premier et dernier open_time (ms) des barres 1 min d'un mois 'YYYY-MM'."""
+    start = pd.Timestamp(f"{month}-01", tz="UTC")
+    end = start + pd.offsets.MonthBegin(1)
+    return int(start.value // 1_000_000), int(end.value // 1_000_000) - MINUTE_MS
+
+
+# ---------------------------------------------------------------- entrées-sorties
+
+
+def _fetch(url: str, dest: Path, session: requests.Session) -> bool:
+    """Télécharge url vers dest si absent ; vrai si le fichier existe ensuite."""
+    if dest.exists() and dest.stat().st_size > 0:
+        return True
+    r = session.get(url, timeout=60)
+    if r.status_code != 200:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_bytes(r.content)
+    return True
+
+
+def _archive_months(urls: list[str], dests: list[Path]) -> list[bool]:
+    s = requests.Session()
+    with ThreadPoolExecutor(8) as ex:
+        return list(ex.map(lambda a: _fetch(a[0], a[1], s), zip(urls, dests, strict=True)))
+
+
+def klines_archive(symbol: str, months: list[str]) -> tuple[pd.DataFrame, list[str]]:
+    base = settings.instruments().sources.binance_archive
+    urls = [f"{base}/spot/monthly/klines/{symbol}/1m/{symbol}-1m-{m}.zip" for m in months]
+    dests = [settings.RAW / "binance" / "klines" / symbol / f"{symbol}-1m-{m}.zip" for m in months]
+    ok = _archive_months(urls, dests)
+    frames = [read_zip_csv(d.read_bytes(), KLINE_COLS) for d, g in zip(dests, ok, strict=True) if g]
+    missing = [m for m, g in zip(months, ok, strict=True) if not g]
+    return normalize_klines(pd.concat(frames, ignore_index=True)), missing
+
+
+def _api_month(symbol: str, month: str, session: requests.Session) -> pd.DataFrame:
+    """Un mois de barres via /klines, mis en cache en Parquet dans data/raw."""
+    dest = settings.RAW / "binance" / "api_klines" / symbol / f"{symbol}-1m-{month}.parquet"
+    if dest.exists():
+        return pd.read_parquet(dest)
+    base = settings.instruments().sources.binance_api
+    start, last = month_bounds_ms(month)
+    rows: list[list[object]] = []
+    while start <= last:
+        params: dict[str, str | int] = {
+            "symbol": symbol,
+            "interval": "1m",
+            "startTime": start,
+            "endTime": last,
+            "limit": 1000,
+        }
+        for attempt in range(6):
+            r = session.get(f"{base}/klines", params=params, timeout=30)
+            if r.status_code == 200:
+                break
+            time.sleep(min(60, 2**attempt))  # 429 / 418 : attente exponentielle
+        r.raise_for_status()
+        batch = r.json()
+        if not batch:
+            break
+        rows.extend(batch)
+        start = int(batch[-1][0]) + MINUTE_MS
+    df = pd.DataFrame(rows, columns=KLINE_COLS)
+    for c in ["open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base"]:
+        df[c] = pd.to_numeric(df[c])
+    df["trades"] = df["trades"].astype("int64")
+    out = normalize_klines(df) if len(df) else pd.DataFrame(columns=BAR_COLS)
+    current = pd.Timestamp.now(tz="UTC").strftime("%Y-%m")
+    if month < current:  # ne pas figer un mois incomplet
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        out.to_parquet(dest, index=False)
+    return out
+
+
+def klines_api(
+    symbol: str, months: list[str], progress: Callable[[str], None] | None = None
+) -> tuple[pd.DataFrame, list[str]]:
+    s = requests.Session()
+    frames: list[pd.DataFrame] = []
+    missing: list[str] = []
+    for m in months:
+        df = _api_month(symbol, m, s)
+        if len(df):
+            frames.append(df)
+        else:
+            missing.append(m)
+        if progress:
+            progress(f"{symbol} {m} : {len(df):,} barres")
+    return normalize_klines(pd.concat(frames, ignore_index=True)), missing
+
+
+def funding_archive(symbol: str, months: list[str]) -> pd.DataFrame:
+    base = settings.instruments().sources.binance_archive
+    urls = [
+        f"{base}/futures/um/monthly/fundingRate/{symbol}/{symbol}-fundingRate-{m}.zip"
+        for m in months
+    ]
+    dests = [
+        settings.RAW / "binance" / "funding" / symbol / f"{symbol}-fundingRate-{m}.zip"
+        for m in months
+    ]
+    ok = _archive_months(urls, dests)
+    frames = [read_zip_csv(d.read_bytes()) for d, g in zip(dests, ok, strict=True) if g]
+    if not frames:
+        raise RuntimeError(f"{symbol} : aucune archive de funding téléchargée")
+    return normalize_funding(pd.concat(frames, ignore_index=True))

@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Console quant Sawego</title>
+<meta name="claude:search" content="Application mobile de cockpit de trading quantitatif, affichée dans un cadre de téléphone : régime de marché détecté par modèle de Markov caché, limites de risque, file des hypothèses de signaux, qualité des données crypto et feuille de route. Interface sombre bleu nuit, chiffres tabulaires, barre d'onglets en bas. Cockpit quant, terminal de recherche, tableau de bord de hedge fund.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--page:#06131C;--bg:#00202F;--card:#04293C;--card2:#073247;--bord:#0F4A66;--txt:#F2F7FA;--txt2:#9DB6C4;--txt3:#7E9AAB;--accent:#3FA0DE;--accent-soft:#0B3A55;--vert:#A5D95E;--nuit:#003451;--succes:#4CC79A;--succes-soft:#0E3328;--alerte:#F5A25D;--alerte-soft:#3A2410;--danger:#F97066;--danger-soft:#3D1714;--muted:#4E7186;--calme:#A5D95E;--actif:#3FA0DE;--stress:#F97066}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--page);color:var(--txt);font:14px/1.5 Poppins,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,p{margin:0}h1{font-size:22px;line-height:28px;font-weight:800;letter-spacing:-.01em}h2{font-size:16px;line-height:24px;font-weight:800}h3{font-size:14px;line-height:20px;font-weight:800}
+.num{font-variant-numeric:tabular-nums}.sec{color:var(--txt2)}.ter{color:var(--txt3)}.xs{font-size:12px;line-height:18px}
+:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(63,160,222,.55);border-radius:9999px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.stage{min-height:100%;display:flex;align-items:center;justify-content:center;gap:56px;padding:32px 24px}
+.aside{max-width:320px;display:flex;flex-direction:column;gap:12px}
+.aside .mk{font-size:28px;line-height:1.1;font-weight:800;letter-spacing:-.01em}.aside .mk em{font-style:normal;color:var(--vert)}
+.phone{position:relative;width:390px;height:844px;flex:none;border-radius:56px;border:12px solid #0b0f14;background:var(--bg);overflow:hidden;box-shadow:0 0 0 2px #2a3640,0 30px 80px rgba(0,0,0,.55)}
+.island{position:absolute;z-index:80;top:10px;left:50%;transform:translateX(-50%);width:120px;height:34px;border-radius:9999px;background:#000}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+.sbar{flex:none;height:50px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 30px 8px 34px;font-weight:700;font-size:15px}
+.sbar svg{height:12px}
+.scroll{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+@media(max-width:900px){.aside{display:none}}
+@media(max-width:600px){.stage{display:block;padding:0;min-height:100%}.phone{width:100%;height:100dvh;border:0;border-radius:0;box-shadow:none}.island,.sbar{display:none}.screen{padding-top:env(safe-area-inset-top)}}
+</style>
+
+<div class="stage">
+ <div class="aside">
+  <p class="mk">Sawego <em>Quant</em></p>
+  <p class="sec">Console de recherche quantitative, vue telle qu'elle apparaîtra sur un téléphone.</p>
+  <p class="xs ter">L'interface réelle de Medallion n'a jamais été rendue publique. Cette console s'inspire de ce qu'un système de ce type doit surveiller en permanence : régime de marché, signaux, risque et qualité des données. Toutes les valeurs affichées viennent de nos propres calculs.</p>
+ </div>
+
+ <div class="phone">
+  <div class="island" aria-hidden="true"></div>
+  <div class="screen">
+   <div class="sbar" aria-hidden="true"><span id="clock" class="num">9:41</span><svg viewBox="0 0 64 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5" width="3" height="7" rx="1"/><rect x="10" y="2" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/><path d="M27 4a9 9 0 0 1 12 0l-1.5 1.6a7 7 0 0 0-9 0zM30 7a5 5 0 0 1 6 0l-3 3z"/><rect x="44" y="1" width="17" height="10" rx="3" fill="none" stroke="currentColor"/><rect x="46" y="3" width="11" height="6" rx="1.5"/><rect x="62" y="4" width="2" height="4" rx="1"/></svg></div>
+
+<style>
+.apphead{position:sticky;top:0;z-index:20;background:var(--bg);padding:8px 20px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--bord)}
+.apphead .t{flex:1}
+.apphead .t small{display:block;font-size:12px;line-height:16px;color:var(--txt3);font-weight:700}
+.live{display:inline-flex;align-items:center;gap:6px;border-radius:9999px;padding:4px 10px;font-size:12px;font-weight:700;background:var(--alerte-soft);color:var(--alerte)}
+.live::before{content:"";width:7px;height:7px;border-radius:9999px;background:currentColor}
+.body{padding:16px 16px 24px;display:flex;flex-direction:column;gap:14px}
+.card{background:var(--card);border:1px solid var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.chead{display:flex;align-items:center;gap:10px}.chead>div{flex:1}
+.bdg{display:inline-flex;align-items:center;gap:6px;border-radius:6px;padding:2px 8px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
+.bdg::before{content:"";width:6px;height:6px;border-radius:9999px;background:currentColor}
+.b-s{background:var(--succes-soft);color:var(--succes)}.b-a{background:var(--alerte-soft);color:var(--alerte)}.b-d{background:var(--danger-soft);color:var(--danger)}.b-n{background:var(--card2);color:var(--txt2)}.b-b{background:var(--accent-soft);color:var(--accent)}
+.seg{display:inline-flex;gap:2px;padding:3px;border:1px solid var(--bord);border-radius:9999px;background:var(--bg)}
+.seg button{font:inherit;font-weight:800;font-size:13px;min-height:36px;min-width:52px;padding:0 12px;border:0;border-radius:9999px;background:none;color:var(--txt2);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--accent);color:#00202F}
+.view{display:none}.view.on{display:flex}
+</style>
+   <div class="apphead">
+    <div class="t"><h1 id="vtitle">Cockpit</h1><small id="vsub">Recherche · aucun capital engagé</small></div>
+    <span class="live" id="liveBadge">Hors marché</span>
+   </div>
+
+   <div class="scroll" id="scroller">
+
+<style>
+.regime{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.regime b{display:block;font-size:40px;line-height:44px;font-weight:800;letter-spacing:-.02em}
+.stackbar{display:flex;height:12px;border-radius:9999px;overflow:hidden;background:var(--card2)}
+.stackbar i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.legend div{display:flex;flex-direction:column;gap:2px}
+.legend span{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--txt2)}
+.legend span::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c)}
+.legend b{font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}
+.ribbon{display:flex;gap:1px;height:56px;align-items:stretch}
+.ribbon div{flex:1;display:flex;flex-direction:column-reverse;border-radius:1px;overflow:hidden}
+.ribbon i{display:block}
+.risk{display:flex;flex-direction:column;gap:12px}
+.rk{display:flex;flex-direction:column;gap:6px}
+.rk>div{display:flex;justify-content:space-between;gap:8px}
+.track{height:8px;border-radius:9999px;background:var(--card2);position:relative}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:9999px;background:var(--succes)}
+.sys{display:flex;flex-direction:column}
+.sys div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid var(--bord)}
+.sys div:first-child{border-top:0;padding-top:0}
+</style>
+    <section class="view body" id="v-cockpit">
+     <article class="card">
+      <div class="chead"><div><h2>Régime de marché</h2><p class="xs ter" id="rAsOf"></p></div>
+       <div class="seg" role="group" aria-label="Actif"><button type="button" id="r-BTCUSDT" aria-pressed="true">BTC</button><button type="button" id="r-ETHUSDT" aria-pressed="false">ETH</button></div></div>
+      <div class="regime"><div><span class="xs sec">Régime le plus probable</span><b id="rName"></b></div><div style="text-align:right"><span class="xs sec">probabilité</span><b class="num" id="rProb" style="font-size:28px;line-height:44px"></b></div></div>
+      <div class="stackbar" id="rBar" aria-hidden="true"></div>
+      <div class="legend" id="rLegend"></div>
+      <div><p class="xs ter" style="margin-bottom:6px">90 derniers jours, probabilité moyenne par jour</p><div class="ribbon" id="rRibbon" aria-hidden="true"></div><div style="display:flex;justify-content:space-between" class="xs ter"><span id="rFrom"></span><span id="rTo"></span></div></div>
+      <p class="xs sec" id="rNote"></p>
+     </article>
+
+     <article class="card">
+      <div class="chead"><div><h2>Risque</h2><p class="xs ter">Limites actives dès la phase 5</p></div><span class="bdg b-n">0 € engagé</span></div>
+      <div class="risk" id="risk"></div>
+     </article>
+
+     <article class="card">
+      <div class="chead"><div><h2>État du système</h2><p class="xs ter" id="sysSub"></p></div></div>
+      <div class="sys" id="sys"></div>
+     </article>
+    </section>
+
+<style>
+.hyp{display:flex;flex-direction:column;gap:6px;padding:12px 0;border-top:1px solid var(--bord)}
+.hyp:first-child{border-top:0;padding-top:0}
+.hyp>div{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+svg.ch{display:block;width:100%;height:180px;overflow:visible}
+svg.ch text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
+svg.ch .lab{fill:var(--txt);font-weight:700}
+.vr{display:grid;grid-template-columns:4em minmax(0,1fr) auto;gap:8px 10px;align-items:center}
+.vr .bar{position:relative;height:8px;background:var(--card2);border-radius:9999px}
+.vr .bar i{position:absolute;top:0;bottom:0;border-radius:9999px;background:var(--accent)}
+.vr .bar::after{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:var(--txt3)}
+.note{border-radius:12px;background:var(--alerte-soft);color:var(--alerte);padding:10px 14px;font-weight:700;font-size:12px;line-height:18px}
+</style>
+    <section class="view body" id="v-signaux">
+     <div class="seg" role="group" aria-label="Actif" style="align-self:flex-start"><button type="button" id="s-BTCUSDT" aria-pressed="true">BTC</button><button type="button" id="s-ETHUSDT" aria-pressed="false">ETH</button></div>
+     <p class="note">Hypothèses en file d'attente : aucun signal n'est encore validé. Pas de coûts, pas de test hors échantillon.</p>
+     <article class="card"><div class="chead"><div><h2>File des hypothèses</h2><p class="xs ter">Ordre de test proposé pour la phase 2</p></div></div><div id="hyps"></div></article>
+     <article class="card"><div><h2 id="t-hour"></h2><p class="xs ter">Variation moyenne par minute selon l'heure UTC, rapportée à la moyenne (1,0)</p></div><svg class="ch" id="c-hour" role="img" aria-label="Volatilité par heure UTC"></svg></article>
+     <article class="card"><div><h2 id="t-vr"></h2><p class="xs ter">Variance ratio sur 12 mois. Sous 1 : retour à la moyenne. |z| au-delà de 1,96 : significatif.</p></div><div class="vr" id="vr"></div></article>
+     <article class="card"><div><h2 id="t-fund"></h2><p class="xs ter">Funding hebdomadaire moyen, annualisé, en %</p></div><svg class="ch" id="c-fund" role="img" aria-label="Funding hebdomadaire annualisé"></svg></article>
+    </section>
+
+<style>
+dl{display:grid;grid-template-columns:minmax(0,1fr) auto;margin:0}
+dt,dd{margin:0;padding:8px 0;border-top:1px solid var(--bord)}
+dt{color:var(--txt2);padding-right:12px}dd{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+dl>:nth-child(-n+2){border-top:0}
+.strip{display:flex;gap:1px;align-items:flex-end;height:28px}
+.strip i{flex:1;border-radius:1px;background:var(--succes);opacity:.8}
+.strip i.w{background:var(--alerte);opacity:1}
+.ev{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums;font-size:13px}
+.ev b.up{color:var(--succes)}.ev b.dn{color:var(--danger)}
+.empty{border:1px dashed var(--bord);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:6px}
+code{font-size:11px;background:var(--bg);border:1px solid var(--bord);border-radius:6px;padding:1px 5px;overflow-wrap:anywhere}
+</style>
+    <section class="view body" id="v-donnees">
+     <div id="instCards" style="display:flex;flex-direction:column;gap:14px"></div>
+     <div class="empty" id="forexEmpty"><h3>Forex en attente</h3><p class="xs sec" id="forexMsg"></p><p class="xs sec">À lancer depuis un ordinateur ou un serveur : <code>python -m quant.ingest_dukascopy</code></p></div>
+    </section>
+
+<style>
+ol.road{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+ol.road li{display:grid;grid-template-columns:32px minmax(0,1fr);gap:12px;position:relative;padding-bottom:18px}
+ol.road li::before{content:"";position:absolute;left:15px;top:32px;bottom:0;width:2px;background:var(--bord)}
+ol.road li:last-child::before{display:none}
+.dot{width:32px;height:32px;border-radius:9999px;display:flex;align-items:center;justify-content:center;font-weight:800;border:2px solid var(--bord);background:var(--card);color:var(--txt3)}
+li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}
+li.now .dot{background:var(--accent);border-color:var(--accent);color:#00202F}
+.step{display:flex;flex-direction:column;gap:4px;padding-top:4px}
+</style>
+    <section class="view body" id="v-plan">
+     <article class="card"><div class="chead"><div><h2>Six phases verrouillées</h2><p class="xs ter">Aucun euro engagé avant la phase 5</p></div></div><ol class="road" id="road"></ol></article>
+     <p class="xs ter" id="src">Données : archives publiques Binance (data.binance.vision), barres spot de 1 minute et funding des perpétuels USDⓈ-M.</p>
+    </section>
+   </div>
+
+<style>
+nav.tabs{flex:none;display:flex;gap:2px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--bord)}
+nav.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:52px;border-radius:14px;color:var(--txt3);text-decoration:none;font-size:11px;font-weight:700;line-height:14px}
+nav.tabs a svg{width:22px;height:22px;flex:none}
+nav.tabs a[aria-current=page]{color:var(--accent);background:var(--accent-soft)}
+.homebar{height:5px;width:134px;border-radius:9999px;background:#fff;opacity:.85;margin:0 auto 8px}
+@media(max-width:600px){.homebar{display:none}}
+</style>
+   <nav class="tabs" aria-label="Écrans">
+    <a href="#cockpit" data-v="cockpit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg>Cockpit</a>
+    <a href="#signaux" data-v="signaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Signaux</a>
+    <a href="#donnees" data-v="donnees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Données</a>
+    <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M5 5h11l-2 3.5L16 12H5"/></svg>Plan</a>
+   </nav>
+   <div style="background:var(--card)"><div class="homebar" aria-hidden="true"></div></div>
+  </div>
+ </div>
+</div>
+
+<script>
+{
+const D = /*DATA*/null;
+const nf = (x, d = 0) => new Intl.NumberFormat('fr-FR', {minimumFractionDigits: d, maximumFractionDigits: d}).format(x);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MOIS = ['janv.','févr.','mars','avr.','mai','juin','juil.','août','sept.','oct.','nov.','déc.'];
+const dt = iso => { const d = new Date(iso); return `${d.getUTCDate()} ${MOIS[d.getUTCMonth()]} ${d.getUTCFullYear()}, ${d.getUTCHours()} h ${String(d.getUTCMinutes()).padStart(2, '0')} UTC`; };
+const dshort = s => { const [y, m, d] = s.split('-'); return `${+d} ${MOIS[+m - 1]}`; };
+const mo = ym => { const [y, m] = ym.split('-'); return `${MOIS[+m - 1]} ${y}`; };
+const NAME = {BTCUSDT: 'BTC/USDT', ETHUSDT: 'ETH/USDT', EURUSD: 'EUR/USD', GBPUSD: 'GBP/USD', USDJPY: 'USD/JPY'};
+const COL = {Calme: 'var(--calme)', Actif: 'var(--actif)', Stress: 'var(--stress)'};
+const crypto = D.instruments.filter(i => i.type === 'crypto');
+const bars = D.instruments.reduce((s, i) => s + i.bars, 0);
+const pct = (x, d = 0) => nf(x * 100, d) + ' %';
+
+/* horloge de la barre d'état */
+const tick = () => { const n = new Date(); document.getElementById('clock').textContent = `${n.getHours()}:${String(n.getMinutes()).padStart(2, '0')}`; };
+tick(); setInterval(tick, 30000);
+
+/* ---------- cockpit : régime ---------- */
+const RG = Object.fromEntries(D.regimes.map(r => [r.instrument, r]));
+let rCur = 'BTCUSDT';
+function renderRegime() {
+ const r = RG[rCur], c = r.current;
+ const top = Object.entries(c).reduce((a, b) => b[1] > a[1] ? b : a);
+ document.getElementById('rName').textContent = top[0];
+ document.getElementById('rName').style.color = COL[top[0]];
+ document.getElementById('rProb').textContent = pct(top[1]);
+ document.getElementById('rAsOf').textContent = `${NAME[rCur]} · au ${dt(r.as_of)}`;
+ document.getElementById('rBar').innerHTML = Object.entries(c).map(([k, v]) => `<i style="width:${v * 100}%;background:${COL[k]}"></i>`).join('');
+ document.getElementById('rLegend').innerHTML = r.states.map(s => `<div style="--c:${COL[s.name]}"><span>${esc(s.name)}</span><b>${pct(c[s.name])}</b><p class="xs ter">σ ${nf(s.sd_pct_h, 2)} %/h · ${nf(s.duration_h, 0)} h</p></div>`).join('');
+ document.getElementById('rRibbon').innerHTML = r.daily_90.map(d => `<div title="${esc(dshort(d.day))}"><i style="height:${d.calme * 100}%;background:var(--calme)"></i><i style="height:${d.actif * 100}%;background:var(--actif)"></i><i style="height:${d.stress * 100}%;background:var(--stress)"></i></div>`).join('');
+ document.getElementById('rFrom').textContent = dshort(r.daily_90[0].day);
+ document.getElementById('rTo').textContent = dshort(r.daily_90.at(-1).day);
+ const share = r.share_12m;
+ document.getElementById('rNote').textContent = `Sur 12 mois : ${pct(share.Calme || 0)} du temps en Calme, ${pct(share.Actif || 0)} en Actif, ${pct(share.Stress || 0)} en Stress. Modèle estimé jusqu'à fin 2025, puis filtré heure par heure sans regarder l'avenir. σ : volatilité horaire du régime ; durée : séjour moyen.`;
+}
+for (const k of ['BTCUSDT', 'ETHUSDT']) document.getElementById('r-' + k).addEventListener('click', () => {
+ rCur = k; for (const j of ['BTCUSDT', 'ETHUSDT']) document.getElementById('r-' + j).setAttribute('aria-pressed', String(j === k)); renderRegime();
+});
+
+/* ---------- cockpit : risque et système ---------- */
+const RISK = [['Perte du jour', 0, 2, '%'], ['Perte cumulée', 0, 10, '%'], ['Levier effectif', 0, 3, '×'], ['Risque par trade', 0, 0.5, '%']];
+document.getElementById('risk').innerHTML = RISK.map(r => `<div class="rk"><div><span class="sec">${esc(r[0])}</span><span class="num"><b>${nf(r[1], r[3] === '×' ? 1 : 1)}</b> / ${nf(r[2], r[2] % 1 ? 1 : 0)}${r[3] === '%' ? ' %' : r[3]}</span></div><div class="track"><i style="width:${r[1] / r[2] * 100}%"></i></div></div>`).join('');
+const okCrypto = crypto.every(i => i.status === 'ok');
+const SYS = [
+ ['Données crypto', okCrypto ? ['b-s', `${nf(bars / 1e6, 2)} M barres`] : ['b-a', 'À revoir']],
+ ['Données forex', D.pending.length ? ['b-d', 'Bloqué'] : ['b-s', 'Chargé']],
+ ['Régimes de marché', ['b-s', 'Actif']],
+ ['Coûts de transaction', ['b-n', 'À modéliser']],
+ ['Signaux validés', ['b-n', '0 sur 3 en file']],
+ ['Exécution', ['b-n', 'Phase 5']],
+];
+document.getElementById('sys').innerHTML = SYS.map(s => `<div><span>${esc(s[0])}</span><span class="bdg ${s[1][0]}">${esc(s[1][1])}</span></div>`).join('');
+document.getElementById('sysSub').textContent = `Mis à jour le ${D.generated}`;
+
+/* ---------- signaux ---------- */
+const ex = Object.fromEntries(D.explore.map(e => [e.instrument, e]));
+const css = v => getComputedStyle(document.body).getPropertyValue(v).trim();
+function draw(svg, o) {
+ const W = svg.clientWidth || 320, H = 180, L = 34, R = 6, T = 14, B = 24;
+ svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+ const n = o.values.length, X = i => L + (o.bars ? i + .5 : i) * (W - L - R) / (o.bars ? n : n - 1), Y = v => T + (1 - (v - o.min) / (o.max - o.min)) * (H - T - B);
+ let s = o.ticks.map(t => `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--bord)"/><text x="${L - 5}" y="${Y(t) + 4}" text-anchor="end">${esc(o.fmt(t))}</text>`).join('');
+ if (o.ref != null) s += `<line x1="${L}" x2="${W - R}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--txt3)" stroke-dasharray="4 4"/>`;
+ if (o.bars) { const bw = Math.max(2, (W - L - R) / n - 2); s += o.values.map((v, i) => `<rect x="${X(i) - bw / 2}" y="${Y(v)}" width="${bw}" height="${Y(0) - Y(v)}" rx="1.5" fill="${i === o.hi ? 'var(--accent)' : 'var(--muted)'}"><title>${esc(o.labels[i])} : ${esc(o.fmt(v))}</title></rect>`).join(''); }
+ else { s += `<path d="${o.values.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('')}" fill="none" stroke="var(--accent)" stroke-width="1.6"/>`;
+  if (o.hi != null) s += `<circle cx="${X(o.hi)}" cy="${Y(o.values[o.hi])}" r="3.5" fill="var(--accent)"/><text class="lab" x="${Math.min(X(o.hi) + 7, W - 95)}" y="${Math.max(Y(o.values[o.hi]) - 7, 11)}">${esc(o.hiLabel)}</text>`; }
+ s += o.xticks.map(i => `<text x="${X(i)}" y="${H - 6}" text-anchor="middle">${esc(o.labels[i])}</text>`).join('');
+ svg.innerHTML = s;
+}
+let sCur = 'BTCUSDT';
+function renderSignaux() {
+ const e = ex[sCur], nm = NAME[sCur];
+ const hv = e.hour_vol_ratio, hi = hv.reduce((a, c, i) => c.ratio > hv[a].ratio ? i : a, 0), lo = hv.reduce((a, c, i) => c.ratio < hv[a].ratio ? i : a, 0);
+ const vr = e.variance_ratio_12m, v4 = vr.at(-1), f = e.funding;
+ const H = [
+  ['Saisonnalité horaire', `Pic à ${hv[hi].hour} h UTC (${nf(hv[hi].ratio, 2)}×), creux à ${hv[lo].hour} h UTC (${nf(hv[lo].ratio, 2)}×).`, 'Brique 3'],
+  ['Retour à la moyenne sur 4 h', `Variance ratio ${nf(v4.vr, 3)}, z = ${nf(v4.z, 2)} : à la limite du seuil de 5 %.`, 'Brique 3'],
+  ['Funding extrême', `Positif ${pct(f.share_positive)} du temps ; ${f.extremes_over_0_05pct} paiements au-delà de 0,05 %.`, 'Famille funding'],
+ ];
+ document.getElementById('hyps').innerHTML = H.map((h, i) => `<div class="hyp"><div><h3>${i + 1}. ${esc(h[0])}</h3><span class="bdg b-n">En file</span></div><p class="xs sec">${esc(h[1])}</p><p class="xs ter">${esc(h[2])} · IC hors échantillon : à mesurer</p></div>`).join('');
+ document.getElementById('t-hour').textContent = `${nm} : pic à ${hv[hi].hour} h UTC, ${nf(hv[hi].ratio, 2)}× la moyenne`;
+ draw(document.getElementById('c-hour'), {bars: true, values: hv.map(h => h.ratio), labels: hv.map(h => `${h.hour} h`), min: 0, max: Math.ceil(Math.max(...hv.map(h => h.ratio)) * 5) / 5, ref: 1, ticks: [0, .5, 1, 1.5], fmt: v => nf(v, 1), hi, xticks: [0, 6, 12, 18, 23]});
+ const sig = Math.max(...vr.map(v => Math.abs(v.z))) > 2.5;
+ document.getElementById('t-vr').textContent = `${nm} : léger retour à la moyenne, ${sig ? 'significatif' : 'à la limite du seuil'}`;
+ const dev = Math.max(.1, ...vr.map(v => Math.abs(1 - v.vr)));
+ document.getElementById('vr').innerHTML = vr.map(v => { const w = Math.abs(v.vr - 1) / dev * 50; return `<span class="sec xs">${v.q < 60 ? v.q + ' min' : v.q / 60 + ' h'}</span><span class="bar"><i style="left:${v.vr < 1 ? 50 - w : 50}%;width:${w}%"></i></span><span class="num xs"><b>${nf(v.vr, 3)}</b> <span class="bdg ${Math.abs(v.z) > 1.96 ? 'b-a' : 'b-n'}">z ${nf(v.z, 2)}</span></span>`; }).join('');
+ const fw = f.weekly_annual_pct, fv = fw.map(w => w.pct), fmax = Math.ceil(Math.max(...fv) / 10) * 10, fmin = Math.floor(Math.min(0, ...fv) / 10) * 10, fhi = fv.indexOf(Math.max(...fv));
+ document.getElementById('t-fund').textContent = `${nm} : ${nf(f.mean_annual_pct, 1)} % par an en moyenne`;
+ draw(document.getElementById('c-fund'), {values: fv, labels: fw.map(w => w.week.slice(0, 4)), min: fmin, max: fmax, ref: 0, ticks: [...new Set([fmin, 0, fmax])], fmt: v => nf(v, 0) + ' %', hi: fhi, hiLabel: `${nf(fv[fhi], 0)} % (${fw[fhi].week.slice(0, 7)})`, xticks: fw.map((w, i) => [w.week.slice(0, 4), i]).filter((p, i, a) => i === 0 || p[0] !== a[i - 1][0]).map(p => p[1])});
+}
+for (const k of ['BTCUSDT', 'ETHUSDT']) document.getElementById('s-' + k).addEventListener('click', () => {
+ sCur = k; for (const j of ['BTCUSDT', 'ETHUSDT']) document.getElementById('s-' + j).setAttribute('aria-pressed', String(j === k)); renderSignaux();
+});
+
+/* ---------- données ---------- */
+const STAT = {ok: ['b-s', 'Prêt'], attention: ['b-a', 'À surveiller'], bloquant: ['b-d', 'Bloquant']};
+document.getElementById('instCards').innerHTML = D.instruments.map(i => {
+ const s = STAT[i.status], mc = Object.entries(i.monthly_coverage || {}), worst = mc.reduce((a, c) => c[1] < a[1] ? c : a, mc[0]);
+ const fund = D.funding_checks.find(f => f.instrument === i.instrument);
+ return `<article class="card"><div class="chead"><div><h2>${esc(NAME[i.instrument] || i.instrument)}</h2><p class="xs ter">${esc(mo(i.first.slice(0, 7)))} → ${esc(mo(i.last.slice(0, 7)))}</p></div><span class="bdg ${s[0]}">${s[1]}</span></div>
+ <dl><dt>Barres de 1 minute</dt><dd>${nf(i.bars)}</dd><dt>Couverture</dt><dd>${nf(i.coverage * 100, 4)} %</dd><dt>Trous</dt><dd>${i.gap_episodes} · ${nf(i.missing_minutes)} min</dd><dt>Doublons · erreurs OHLC</dt><dd>${i.duplicates} · ${i.ohlc_errors}</dd><dt>Pics suspects</dt><dd>${i.suspect_spikes}</dd>${fund ? `<dt>Paiements de funding</dt><dd>${nf(fund.payments)}</dd>` : ''}</dl>
+ <div><p class="xs ter">Couverture mensuelle · minimum ${esc(mo(worst[0]))} : ${nf(worst[1] * 100, 3)} %</p><div class="strip" aria-hidden="true">${mc.map(([m, v]) => `<i class="${v < .9999 ? 'w' : ''}" style="height:${Math.max(25, 100 - (1 - v) * 20000)}%"></i>`).join('')}</div></div>
+ <div style="display:flex;flex-direction:column;gap:6px"><h3>Plus forts mouvements en 1 minute</h3>${i.extreme_top.slice(0, 3).map(e => `<div class="ev"><span class="sec">${esc(dt(e.ts))}</span><b class="${e.ret_pct > 0 ? 'up' : 'dn'}">${e.ret_pct > 0 ? '+' : '−'}${nf(Math.abs(e.ret_pct), 2)} %</b></div>`).join('')}</div></article>`;
+}).join('');
+if (D.pending.length) document.getElementById('forexMsg').textContent = `${D.pending.map(p => NAME[p]).join(', ')} : le serveur Dukascopy a limité les téléchargements depuis l’environnement de calcul. Le script reprend là où il s’est arrêté.`;
+else document.getElementById('forexEmpty').hidden = true;
+
+/* ---------- plan ---------- */
+const PH = [
+ ['Cadrage', 'semaines 1 à 2', 'done', 'Document de cadrage et fondements mathématiques'],
+ ['Données', 'semaines 3 à 6', 'now', `Crypto validée (${nf(bars)} barres) ; forex et coûts à terminer`],
+ ['Recherche', 'semaines 7 à 14', '', '20 à 30 hypothèses ; 3 signaux indépendants rentables hors échantillon'],
+ ['Modèle unique', 'semaines 15 à 18', '', 'Sharpe net supérieur à 1, perte max sous 15 %'],
+ ['Paper trading', 'semaines 19 à 24', '', 'Performance réelle ≥ 50 % du backtest'],
+ ['Live progressif', 'dès la semaine 25', '', '1 000 €, puis 2 500 €, puis 5 000 €'],
+];
+document.getElementById('road').innerHTML = PH.map((p, i) => `<li class="${p[2]}"><span class="dot">${p[2] === 'done' ? '✓' : i}</span><div class="step"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>Phase ${i} · ${esc(p[0])}</h3>${p[2] === 'now' ? '<span class="bdg b-b">En cours</span>' : ''}</div><p class="xs ter">${esc(p[1])}</p><p class="xs sec">${esc(p[3])}</p></div></li>`).join('');
+
+/* ---------- navigation ---------- */
+const VIEWS = {cockpit: ['Cockpit', 'Recherche · aucun capital engagé'], signaux: ['Signaux', 'Hypothèses et premières mesures'], donnees: ['Données', 'Contrôle qualité automatique'], plan: ['Plan', 'Phase 1 · Données']};
+function route() {
+ const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'cockpit';
+ for (const k in VIEWS) document.getElementById('v-' + k).classList.toggle('on', k === v);
+ for (const a of document.querySelectorAll('nav.tabs a')) { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+ document.getElementById('vtitle').textContent = VIEWS[v][0];
+ document.getElementById('vsub').textContent = VIEWS[v][1];
+ document.getElementById('scroller').scrollTop = 0;
+ if (v === 'signaux') renderSignaux();
+}
+addEventListener('hashchange', route);
+const roCharts = new ResizeObserver(() => { if (document.getElementById('v-signaux').classList.contains('on')) renderSignaux(); });
+roCharts.observe(document.getElementById('scroller'));
+renderRegime();
+route();
+}
+</script>
+</body>
+</html>

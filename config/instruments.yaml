@@ -1,0 +1,16 @@
+# Instruments, périodes et sources (FR-ING-01 à 03).
+period:
+  start: "2022-01"   # premier mois inclus
+  end: "2026-11"     # dernier mois inclus
+
+sources:
+  binance_archive: "https://data.binance.vision/data"
+  binance_api: "https://data-api.binance.vision/api/v3"
+  dukascopy: "https://datafeed.dukascopy.com/datafeed"
+
+instruments:
+  - {symbol: BTCUSDT, kind: crypto, venue: binance_spot, funding: true}
+  - {symbol: ETHUSDT, kind: crypto, venue: binance_spot, funding: true}
+  - {symbol: EURUSD, kind: forex, venue: dukascopy, price_factor: 100000}
+  - {symbol: GBPUSD, kind: forex, venue: dukascopy, price_factor: 100000}
+  - {symbol: USDJPY, kind: forex, venue: dukascopy, price_factor: 1000}

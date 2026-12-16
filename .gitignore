@@ -1,0 +1,13 @@
+data/raw/
+data/parquet/
+data/bars/
+data/funding/
+data/features/
+data/regimes/
+.venv/
+__pycache__/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+.env

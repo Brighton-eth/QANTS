@@ -1,0 +1,22 @@
+# Modèle de coûts par venue (FR-BT-02). Valeurs en points de base (1 pb = 0,01 %).
+# Grille standard Binance sans remise (VIP 0) : spot 10/10 pb, USDⓈ-M 2/5 pb.
+# PROVISOIRE : à vérifier et calibrer en T-1.5 (spread estimé, glissement mesuré).
+venues:
+  binance_spot:
+    maker_bp: 10.0
+    taker_bp: 10.0
+    half_spread_bp: 0.5
+    slippage_bp: 1.0
+    funding: false
+  binance_um:
+    maker_bp: 2.0
+    taker_bp: 5.0
+    half_spread_bp: 0.5
+    slippage_bp: 1.0
+    funding: true
+  dukascopy:
+    maker_bp: 0.0
+    taker_bp: 0.0
+    half_spread_bp: 0.5
+    slippage_bp: 0.5
+    funding: false

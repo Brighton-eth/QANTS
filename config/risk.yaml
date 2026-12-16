@@ -1,0 +1,11 @@
+# Limites de risque et paliers de capital (FR-RISK-01 à 05).
+# Règle 7 de CLAUDE.md : ne jamais modifier ce fichier sans demande explicite de l'utilisateur.
+mode: paper              # paper ou live ; live exige aussi QUANT_LIVE_CONFIRM (NFR-4)
+risk_per_trade: 0.005    # 0,5 % du capital
+daily_loss_limit: 0.02   # 2 % par jour
+max_leverage: 3.0
+kelly_fraction: 0.25     # un quart de Kelly
+drawdown_to_paper: 0.10  # perte cumulée de 10 % : retour en paper trading
+drawdown_to_research: 0.20
+capital_tiers_eur: [1000, 2500, 5000]
+active_tier: 0           # index dans capital_tiers_eur ; changement manuel uniquement

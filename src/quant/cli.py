@@ -1,0 +1,142 @@
+"""Commande unique ``quant`` (FR-OPS-01)."""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+import typer
+
+from quant import settings
+
+app = typer.Typer(
+    help="Sawego Quant : données, contrôle qualité, recherche, console.", no_args_is_help=True
+)
+data_app = typer.Typer(help="Ingestion des données (M1).", no_args_is_help=True)
+console_app = typer.Typer(help="Console mobile (M10).", no_args_is_help=True)
+config_app = typer.Typer(help="Configuration YAML.", no_args_is_help=True)
+app.add_typer(data_app, name="data")
+app.add_typer(console_app, name="console")
+app.add_typer(config_app, name="config")
+
+
+@data_app.command("binance")
+def data_binance(
+    source: Annotated[str, typer.Option(help="archive (data.binance.vision) ou api")] = "archive",
+    symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces symboles")] = None,
+    start: Annotated[str | None, typer.Option(help="Premier mois YYYY-MM")] = None,
+    end: Annotated[str | None, typer.Option(help="Dernier mois YYYY-MM")] = None,
+    funding: Annotated[bool, typer.Option(help="Télécharger aussi le funding")] = True,
+) -> None:
+    """Barres spot 1 min et funding Binance. Les mois déjà présents ne sont pas retéléchargés."""
+    from quant.data import binance, store
+
+    cfg = settings.instruments()
+    period = settings.Period(start=start or cfg.period.start, end=end or cfg.period.end)
+    for inst in cfg.of_kind("crypto"):
+        if symbol and inst.symbol not in symbol:
+            continue
+        if source == "api":
+            df, missing = binance.klines_api(inst.symbol, period.months(), progress=typer.echo)
+        elif source == "archive":
+            df, missing = binance.klines_archive(inst.symbol, period.months())
+        else:
+            raise typer.BadParameter("source : archive ou api")
+        store.write_bars(inst.symbol, df)
+        typer.echo(
+            f"{inst.symbol} : {len(df):,} barres 1 min ; mois manquants : "
+            f"{', '.join(missing) or 'aucun'}"
+        )
+        if funding and inst.funding:
+            f = binance.funding_archive(inst.symbol, period.months())
+            store.write_funding(inst.symbol, f)
+            typer.echo(f"{inst.symbol} : {len(f):,} taux de funding")
+
+
+@data_app.command("dukascopy")
+def data_dukascopy(
+    symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces paires")] = None,
+) -> None:
+    """Forex 1 min Dukascopy (long : débit limité, reprise automatique depuis le cache)."""
+    from quant.data import dukascopy, store
+
+    cfg = settings.instruments()
+    for inst in cfg.of_kind("forex"):
+        if symbol and inst.symbol not in symbol:
+            continue
+        assert inst.price_factor is not None
+        df = dukascopy.bars(inst.symbol, inst.price_factor, cfg.period.start, cfg.period.end)
+        store.write_bars(inst.symbol, df)
+        typer.echo(f"{inst.symbol} : {len(df):,} barres 1 min")
+
+
+@app.command("qa")
+def qa() -> None:
+    """Contrôle qualité de tous les instruments présents -> data/reports/quality.json."""
+    from quant.quality import checks
+
+    rep = checks.run()
+    if not rep["instruments"]:
+        typer.echo("Aucune donnée : lancer d'abord « quant data binance ».")
+        raise typer.Exit(1)
+    for r in rep["instruments"]:
+        typer.echo(
+            f"{r['instrument']:8} {r['status']:9} couverture {r['coverage']:.4%}  "
+            f"barres {r['bars']:,}  trous {r['gap_episodes']} ({r['missing_minutes']} min)  "
+            f"doublons {r['duplicates']}  OHLC {r['ohlc_errors']}  "
+            f"extrêmes {r['extreme_moves']}  pics suspects {r['suspect_spikes']}"
+        )
+    for f in rep["funding"]:
+        typer.echo(
+            f"{f['instrument']:8} funding {f['payments']} paiements, "
+            f"intervalles anormaux {f['abnormal_intervals']}"
+        )
+
+
+@app.command("explore")
+def explore() -> None:
+    """Aperçu statistique exploratoire -> data/reports/explore.json."""
+    from quant.lab import explore as ex
+
+    for c in ex.run()["crypto"]:
+        hv = max(c["hour_vol_ratio"], key=lambda x: x["ratio"])
+        typer.echo(
+            f"{c['instrument']} : heure la plus agitée {hv['hour']} h UTC "
+            f"({hv['ratio']}x) ; VR {c['variance_ratio_12m']}"
+        )
+
+
+@app.command("regimes")
+def regimes() -> None:
+    """Régimes HMM 3 états, filtrage causal -> data/reports/regimes.json."""
+    from quant.regimes import hmm
+
+    for x in hmm.run()["regimes"]:
+        typer.echo(f"{x['instrument']} au {x['as_of']} : {x['current']}")
+
+
+@console_app.command("build")
+def console_build() -> None:
+    """Régénère console/index.html à partir des rapports JSON."""
+    from quant.reports import console
+
+    typer.echo(f"Console écrite : {console.build()}")
+
+
+@config_app.command("check")
+def config_check() -> None:
+    """Valide instruments.yaml, costs.yaml et risk.yaml."""
+    i = settings.load_instruments()
+    c = settings.load_costs()
+    r = settings.load_risk()
+    typer.echo(
+        f"instruments.yaml : {len(i.instruments)} instruments, {i.period.start} -> {i.period.end}"
+    )
+    typer.echo(f"costs.yaml : {', '.join(c.venues)}")
+    typer.echo(
+        f"risk.yaml : mode {r.mode}, plafond actuel {r.capital_cap_eur:.0f} €, "
+        f"levier max {r.max_leverage}x"
+    )
+
+
+if __name__ == "__main__":
+    app()

@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+import io
+import zipfile
+
+import pandas as pd
+
+from quant.data import binance
+
+ROW_2024 = [
+    1704067200000,
+    42283.58,
+    42298.62,
+    42283.57,
+    42298.61,
+    35.9,
+    1704067259999,
+    1518471.6,
+    1327,
+    17.6,
+    744684.9,
+    0,
+]
+ROW_2025 = [
+    1735689600000000,
+    93576.0,
+    93610.93,
+    93537.5,
+    93610.93,
+    8.2,
+    1735689659999999,
+    767584.3,
+    1101,
+    4.9,
+    459713.7,
+    0,
+]
+
+
+def _zip(text: str) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("x.csv", text)
+    return buf.getvalue()
+
+
+def test_to_utc_ms_and_us() -> None:
+    """FR-ING-04 : fichier 2024 en ms et fichier 2025 en µs donnent des débuts de barre UTC."""
+    out = binance.to_utc(pd.Series([ROW_2024[0], ROW_2025[0]]))
+    assert list(out) == [pd.Timestamp("2024-01-01", tz="UTC"), pd.Timestamp("2025-01-01", tz="UTC")]
+
+
+def test_normalize_klines_schema_and_order() -> None:
+    raw = pd.DataFrame([ROW_2025, ROW_2024, ROW_2024])
+    df = binance.normalize_klines(raw)
+    assert list(df.columns) == binance.BAR_COLS
+    assert df["ts"].is_monotonic_increasing and df["ts"].is_unique
+    assert df["trades"].dtype == "int64"
+
+
+def test_read_zip_csv_with_and_without_header() -> None:
+    line = ",".join(map(str, ROW_2024))
+    plain = binance.read_zip_csv(_zip(line + "\n"), binance.KLINE_COLS)
+    header = binance.read_zip_csv(_zip(",".join(binance.KLINE_COLS) + "\n" + line + "\n"))
+    assert plain.shape == header.shape == (1, 12)
+    assert plain.iloc[0, 0] == header.iloc[0, 0]
+
+
+def test_normalize_funding() -> None:
+    raw = pd.DataFrame(
+        {
+            "calc_time": [1704096000000, 1704067200000],
+            "funding_interval_hours": [8, 8],
+            "last_funding_rate": [0.0001, 0.0002],
+        }
+    )
+    f = binance.normalize_funding(raw)
+    assert list(f.columns) == ["ts", "interval_h", "funding_rate"]
+    assert f["ts"].iloc[0] == pd.Timestamp("2024-01-01", tz="UTC")
+
+
+def test_month_bounds() -> None:
+    start, last = binance.month_bounds_ms("2024-02")
+    assert pd.Timestamp(start, unit="ms", tz="UTC") == pd.Timestamp("2024-02-01", tz="UTC")
+    assert pd.Timestamp(last, unit="ms", tz="UTC") == pd.Timestamp("2024-02-29 23:59", tz="UTC")
+    assert (last - start) // binance.MINUTE_MS + 1 == 29 * 1440
