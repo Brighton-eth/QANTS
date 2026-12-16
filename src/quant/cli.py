@@ -177,6 +177,7 @@ def costs_estimate() -> None:
     (settings.REPORTS / "costs.json").write_text(json.dumps({"costs": out}, indent=1))
 
 
+<<<<<<< HEAD
 lab_app = typer.Typer(help="Laboratoire de recherche (M5).", no_args_is_help=True)
 app.add_typer(lab_app, name="lab")
 
@@ -207,6 +208,40 @@ def lab_trials() -> None:
     typer.echo(f"{trials.n_trials()} essai(s) enregistré(s), N du Sharpe déflaté")
     if len(cur):
         typer.echo(cur.groupby(["hypothesis_id", "status"]).size().to_string())
+=======
+features_app = typer.Typer(help="Features causales (M3).", no_args_is_help=True)
+app.add_typer(features_app, name="features")
+
+
+@features_app.command("list")
+def features_list() -> None:
+    """Liste les features enregistrées et leurs paramètres par défaut."""
+    from quant.features import REGISTRY
+
+    for d in REGISTRY.values():
+        doc = (d.fn.__doc__ or "").strip().splitlines()[0]
+        typer.echo(f"{d.name:13} {d.defaults!s:32} {doc}")
+
+
+@features_app.command("build")
+def features_build(
+    symbol: Annotated[str, typer.Argument(help="Instrument, ex. ETHUSDT")],
+    start: Annotated[str | None, typer.Option(help="Premier mois YYYY-MM")] = None,
+    end: Annotated[str | None, typer.Option(help="Dernier mois YYYY-MM")] = None,
+) -> None:
+    """Calcule le jeu de features par défaut (ou le lit depuis le cache)."""
+    from quant.data import feature_cache, panel
+    from quant.features import DEFAULT_SET, REGISTRY
+
+    p = panel.build_panel(symbol, start, end)
+    specs = [s for s in DEFAULT_SET if all(c in p.columns for c in REGISTRY[s.name].needs)]
+    feats, cached = feature_cache.load_or_compute(p, specs, symbol)
+    typer.echo(
+        f"{symbol} : {feats.shape[1]} colonnes, {len(feats):,} lignes "
+        f"({'cache' if cached else 'calculé'}) ; ignorées faute de données : "
+        f"{', '.join(s.label for s in DEFAULT_SET if s not in specs) or 'aucune'}"
+    )
+>>>>>>> origin/main
 
 
 @app.command("qa")
@@ -246,10 +281,18 @@ def explore() -> None:
 
 
 @app.command("regimes")
-def regimes() -> None:
-    """Régimes HMM 3 états, filtrage causal -> data/reports/regimes.json."""
+def regimes(
+    walk_forward: Annotated[
+        bool, typer.Option("--walk-forward", help="Réestimation glissante versionnée (FR-REG-03)")
+    ] = False,
+) -> None:
+    """Régimes HMM 3 états, filtrage causal -> data/reports/regimes.json (ou data/regimes/)."""
     from quant.regimes import hmm
 
+    if walk_forward:
+        for line in hmm.run_walk_forward():
+            typer.echo(line)
+        return
     for x in hmm.run()["regimes"]:
         typer.echo(f"{x['instrument']} au {x['as_of']} : {x['current']}")
 
