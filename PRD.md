@@ -320,7 +320,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-3.1 Journal YAML et validation des fiches (FR-LAB-01)
 - [x] T-3.2 Registre des essais, jamais effacé (FR-LAB-02)
-- [ ] T-3.3 IC par horizon et par régime (FR-LAB-04)
+- [x] T-3.3 IC par horizon et par régime (FR-LAB-04)
 - [ ] T-3.4 Walk-forward purgé avec embargo, bloc final verrouillé (FR-LAB-05)
 - [x] T-3.5 Métriques : Sharpe, PSR, Sharpe déflaté, MinTRL (FR-LAB-06)
 - [ ] T-3.6 Verdict et rapport par hypothèse, page console (FR-LAB-07, FR-UI-03)

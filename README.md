@@ -26,6 +26,7 @@ uv run quant console build                 # -> console/index.html (Avancement, 
 uv run quant features build ETHUSDT       # features causales (cache data/features/<hash>/)
 uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
+uv run quant lab ic H-002 --feature ret_z:h=240   # IC Spearman par horizon et par régime (hors bloc final)
 ```
 
 Les fichiers déjà téléchargés (`data/raw/`) ne sont jamais retéléchargés.
@@ -93,7 +94,7 @@ uv run ruff check . && uv run ruff format --check . && uv run mypy src
 | `src/quant/data/` | M1 ingestion | Binance (archive + API), HistData (forex), OANDA (option), Dukascopy (bloqué) |
 | `src/quant/quality/` | M2 contrôle qualité | fait |
 | `src/quant/regimes/` | M4 HMM, filtrage forward | fait ; walk-forward en T-2.4 |
-| `src/quant/lab/` | M5 laboratoire | aperçu exploratoire seulement |
+| `src/quant/lab/` | M5 laboratoire | journal, essais, IC par horizon et régime, bloc final verrouillé |
 | `src/quant/reports/` | M10 console | fait |
 | `src/quant/features/` | M3 features causales | fait (T-2.1, T-2.2) : `quant features list|build` |
 | `labels/`, `backtest/`, `combine/`, `risk/`, `execution/`, `ops/` | M3, M6 à M9, M11 | vides : EPIC-2 et suivants |
