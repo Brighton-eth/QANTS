@@ -27,6 +27,14 @@ uv run quant console build                 # -> console/index.html
 
 Les fichiers déjà téléchargés (`data/raw/`) ne sont jamais retéléchargés.
 
+Stockage : `data/bars/venue=…/instrument=…/month=YYYY-MM/data.parquet` et
+`data/funding/instrument=…/data.parquet`. Un mois n'est réécrit que si son contenu change.
+Anciens fichiers à plat de la phase 1 (`data/parquet/`) : `uv run quant data migrate`, une fois.
+
+```bash
+uv run quant data query "SELECT instrument, venue, count(*) FROM bars GROUP BY ALL"
+```
+
 ## Qualité
 
 ```bash

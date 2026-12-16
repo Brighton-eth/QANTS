@@ -306,7 +306,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 - [x] T-1.1 Barres 1 min des perpétuels USDⓈ-M (FR-ING-02)
 - [ ] T-1.2 Forex Dukascopy sur le VPS, avec pause et reprise (FR-ING-03)
 - [x] T-1.3 Mise à jour quotidienne incrémentale (FR-ING-05)
-- [ ] T-1.4 Partitionnement par mois et requêtes DuckDB
+- [x] T-1.4 Partitionnement par mois et requêtes DuckDB
 - [ ] T-1.5 Modèle de coûts : grille de frais en vigueur, demi-spread estimé, glissement prudent par défaut (FR-BT-02)
 
 **EPIC-2 · Features et étiquettes (semaines 2 à 3).** Terminé quand : chaque feature et étiquette passe son test de causalité.
