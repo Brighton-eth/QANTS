@@ -311,8 +311,8 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-2 · Features et étiquettes (semaines 2 à 3).** Terminé quand : chaque feature et étiquette passe son test de causalité.
 
-- [ ] T-2.1 Bibliothèque de features causales et cache par hash (FR-FEAT-01, 03)
-- [ ] T-2.2 Suite `tests/causalite/` : perturbation du futur générique, appliquée à toute fonction enregistrée
+- [x] T-2.1 Bibliothèque de features causales et cache par hash (FR-FEAT-01, 03)
+- [x] T-2.2 Suite `tests/causalite/` : perturbation du futur générique, appliquée à toute fonction enregistrée
 - [ ] T-2.3 Étiquetage triple barrière et cible rendement/volatilité (FR-LAB-03)
 - [ ] T-2.4 Régimes en walk-forward, versionnés (FR-REG-03)
 
