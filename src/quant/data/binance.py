@@ -16,6 +16,7 @@ import time
 import zipfile
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -171,20 +172,12 @@ def _get_json(session: requests.Session, url: str, params: dict[str, str | int])
     raise RuntimeError(f"échec après 8 tentatives : {url} {params}")
 
 
-def _api_month(
-    symbol: str, month: str, session: requests.Session, venue: str = "binance_spot"
+def _api_range(
+    symbol: str, start: int, last: int, session: requests.Session, venue: str = "binance_spot"
 ) -> pd.DataFrame:
-    """Un mois de barres via /klines, mis en cache en Parquet dans data/raw."""
-    folder = "api_klines" if venue == "binance_spot" else "api_um_klines"
-    dest = settings.RAW / "binance" / folder / symbol / f"{symbol}-1m-{month}.parquet"
-    if dest.exists():
-        cached = pd.read_parquet(dest)
-        if "venue" not in cached.columns:  # caches antérieurs à T-1.1
-            cached["venue"] = venue
-        return cached
+    """Barres 1 min d'open_time start à last (ms inclus) via /klines."""
     src = settings.instruments().sources
     base = src.binance_api if venue == "binance_spot" else src.binance_um_api
-    start, last = month_bounds_ms(month)
     rows: list[list[object]] = []
     while start <= last:
         params: dict[str, str | int] = {
@@ -199,16 +192,53 @@ def _api_month(
             break
         rows.extend(batch)
         start = int(batch[-1][0]) + MINUTE_MS
-    df = pd.DataFrame(rows, columns=KLINE_COLS)
+    if not rows:
+        return pd.DataFrame(columns=BAR_COLS)
+    df = pd.DataFrame(rows, columns=KLINE_COLS[: len(rows[0])])
     for c in ["open", "high", "low", "close", "volume", "quote_volume", "taker_buy_base"]:
         df[c] = pd.to_numeric(df[c])
     df["trades"] = df["trades"].astype("int64")
-    out = normalize_klines(df, venue) if len(df) else pd.DataFrame(columns=BAR_COLS)
+    return normalize_klines(df, venue)
+
+
+def _api_month(
+    symbol: str, month: str, session: requests.Session, venue: str = "binance_spot"
+) -> pd.DataFrame:
+    """Un mois de barres via /klines, mis en cache en Parquet dans data/raw."""
+    folder = "api_klines" if venue == "binance_spot" else "api_um_klines"
+    dest = settings.RAW / "binance" / folder / symbol / f"{symbol}-1m-{month}.parquet"
+    if dest.exists():
+        cached = pd.read_parquet(dest)
+        if "venue" not in cached.columns:  # caches antérieurs à T-1.1
+            cached["venue"] = venue
+        return cached
+    start, last = month_bounds_ms(month)
+    out = _api_range(symbol, start, last, session, venue)
     current = pd.Timestamp.now(tz="UTC").strftime("%Y-%m")
     if month < current:  # ne pas figer un mois incomplet
         dest.parent.mkdir(parents=True, exist_ok=True)
         out.to_parquet(dest, index=False)
     return out
+
+
+def klines_day_api(symbol: str, day: date, venue: str = "binance_spot") -> pd.DataFrame:
+    """Une journée UTC complète via l'API (mise à jour quotidienne, FR-ING-05)."""
+    start = int(pd.Timestamp(day, tz="UTC").value // 1_000_000)
+    return _api_range(
+        symbol, start, start + 1440 * MINUTE_MS - MINUTE_MS, requests.Session(), venue
+    )
+
+
+def klines_day_archive(symbol: str, day: date, venue: str = "binance_spot") -> pd.DataFrame | None:
+    """Une journée via les archives journalières ; None si pas encore publiée."""
+    base = settings.instruments().sources.binance_archive
+    d = day.isoformat()
+    url = f"{base}/{VENUES[venue]}/daily/klines/{symbol}/1m/{symbol}-1m-{d}.zip"
+    folder = "daily_klines" if venue == "binance_spot" else "daily_um_klines"
+    dest = settings.RAW / "binance" / folder / symbol / f"{symbol}-1m-{d}.zip"
+    if not _fetch(url, dest, requests.Session()):
+        return None
+    return normalize_klines(read_zip_csv(dest.read_bytes(), KLINE_COLS), venue)
 
 
 def klines_api(

@@ -18,6 +18,7 @@ uv run quant data binance                  # archives data.binance.vision : barr
 uv run quant data binance --source api --no-funding   # secours : API data-api.binance.vision (barres seules)
 uv run quant data binance --venue binance_um --no-funding   # perpétuels USDⓈ-M 1 min -> <SYMBOL>_um_1m.parquet
 uv run quant data dukascopy                # forex : plusieurs heures, débit limité, reprise automatique
+uv run quant data update                   # chaque jour : ajoute les journées manquantes jusqu'à hier, puis qa
 uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
 uv run quant regimes                       # -> data/reports/regimes.json
