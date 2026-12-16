@@ -139,12 +139,14 @@ def progress(epics: list[dict[str, Any]], merges: list[dict[str, Any]]) -> dict[
 
 
 DAILY_SQL = """
-SELECT date_trunc('day', ts) AS d, arg_max(close, ts) AS c, max(high) AS h, min(low) AS l,
+SELECT date_trunc('day', ts) AS d, arg_min(open, ts) AS o, arg_max(close, ts) AS c,
+       max(high) AS h, min(low) AS l,
        sum(volume) AS v
 FROM bars WHERE instrument = {sym} AND venue = {venue} GROUP BY 1 ORDER BY 1
 """
 HOURLY_SQL = """
-SELECT date_trunc('hour', ts) AS d, arg_max(close, ts) AS c, max(high) AS h, min(low) AS l,
+SELECT date_trunc('hour', ts) AS d, arg_min(open, ts) AS o, arg_max(close, ts) AS c,
+       max(high) AS h, min(low) AS l,
        sum(volume) AS v
 FROM bars WHERE instrument = {sym} AND venue = {venue}
   AND ts >= (SELECT max(ts) FROM bars WHERE instrument = {sym} AND venue = {venue})
@@ -156,6 +158,7 @@ GROUP BY 1 ORDER BY 1
 def _rows(df: Any, fmt: str) -> dict[str, list[Any]]:
     return {
         "t": [x.strftime(fmt) for x in df["d"]],
+        "o": [round(float(x), 6) for x in df["o"]],
         "c": [round(float(x), 6) for x in df["c"]],
         "h": [round(float(x), 6) for x in df["h"]],
         "l": [round(float(x), 6) for x in df["l"]],
@@ -182,6 +185,79 @@ def prices(symbols: list[tuple[str, str]], root: Path | None = None) -> dict[str
     return out
 
 
+def hypotheses(folder: Path | None = None) -> list[dict[str, Any]]:
+    """Fiches du journal (FR-LAB-01) : résumé pour la console, fiche invalide signalée."""
+    from quant.lab import journal
+
+    out: list[dict[str, Any]] = []
+    for hid, h in journal.load_all(folder).items():
+        if isinstance(h, str):
+            out.append({"id": hid, "titre": h, "statut": "invalide"})
+            continue
+        out.append(
+            {
+                "id": h.id,
+                "titre": h.titre,
+                "famille": h.famille,
+                "instruments": h.instruments,
+                "statut": h.statut,
+                "horizon_min": h.etiquette.horizon_min,
+                "dsr_min": h.critere_succes.dsr_min,
+                "trades_min": h.critere_succes.trades_min,
+            }
+        )
+    return out
+
+
+def trials_summary(path: Path | None = None) -> dict[str, Any]:
+    """Registre des essais (FR-LAB-02) : N total pour le Sharpe déflaté, meilleurs résultats."""
+    from quant.lab import trials
+
+    cur = trials.current(path)
+    by_h: dict[str, int] = {}
+    for hid in cur["hypothesis_id"]:
+        by_h[str(hid)] = by_h.get(str(hid), 0) + 1
+    done = cur[cur["status"] == "done"].dropna(subset=["dsr"]).sort_values("dsr", ascending=False)
+    best = [
+        {
+            "trial_id": str(r["trial_id"]),
+            "hypothesis_id": str(r["hypothesis_id"]),
+            "sharpe_net": round(float(r["sharpe_net"]), 3),
+            "dsr": round(float(r["dsr"]), 4),
+            "n_trades": int(r["n_trades"]),
+        }
+        for r in done.head(5).to_dict("records")
+    ]
+    return {"n": len(cur), "by_hypothesis": by_h, "best": best}
+
+
+def costs_summary(cfg: settings.CostsConfig) -> list[dict[str, Any]]:
+    """Coût aller-retour par venue, en points de base (taker et maker)."""
+    from quant.backtest.costs import CostModel
+
+    return [
+        {
+            "venue": v,
+            "taker_rt_bp": round(2 * CostModel.for_venue(v, cfg).rate("taker") * 1e4, 2),
+            "maker_rt_bp": round(2 * CostModel.for_venue(v, cfg).rate("maker") * 1e4, 2),
+        }
+        for v in cfg.venues
+    ]
+
+
+def risk_limits(cfg: settings.RiskConfig) -> dict[str, Any]:
+    """Limites de risk.yaml affichées telles quelles (aucune position : consommation nulle)."""
+    return {
+        "mode": cfg.mode,
+        "risk_per_trade": cfg.risk_per_trade,
+        "daily_loss_limit": cfg.daily_loss_limit,
+        "max_leverage": cfg.max_leverage,
+        "drawdown_to_paper": cfg.drawdown_to_paper,
+        "capital_cap_eur": cfg.capital_cap_eur,
+        "capital_tiers_eur": cfg.capital_tiers_eur,
+    }
+
+
 def render(template: str, data: dict[str, Any]) -> str:
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if "/*DATA*/null" not in template:
@@ -204,6 +280,10 @@ def build() -> Path:
     if prd.exists():
         data["progress"] = progress(parse_plan(prd.read_text()), git_merges(settings.ROOT))
         data["progress"]["repo"] = repo_url(_git(settings.ROOT, "remote", "get-url", "origin"))
+    data["hypotheses"] = hypotheses()
+    data["risk"] = risk_limits(settings.load_risk())
+    data["trials"] = trials_summary()
+    data["costs"] = costs_summary(settings.load_costs())
     data["prices"] = prices([(i.symbol, i.venue) for i in cfg.instruments])
     (rep / "console_data.json").write_text(
         json.dumps(data, ensure_ascii=False, separators=(",", ":"))
