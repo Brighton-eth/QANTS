@@ -177,7 +177,6 @@ def costs_estimate() -> None:
     (settings.REPORTS / "costs.json").write_text(json.dumps({"costs": out}, indent=1))
 
 
-<<<<<<< HEAD
 lab_app = typer.Typer(help="Laboratoire de recherche (M5).", no_args_is_help=True)
 app.add_typer(lab_app, name="lab")
 
@@ -208,7 +207,8 @@ def lab_trials() -> None:
     typer.echo(f"{trials.n_trials()} essai(s) enregistré(s), N du Sharpe déflaté")
     if len(cur):
         typer.echo(cur.groupby(["hypothesis_id", "status"]).size().to_string())
-=======
+
+
 features_app = typer.Typer(help="Features causales (M3).", no_args_is_help=True)
 app.add_typer(features_app, name="features")
 
@@ -241,7 +241,6 @@ def features_build(
         f"({'cache' if cached else 'calculé'}) ; ignorées faute de données : "
         f"{', '.join(s.label for s in DEFAULT_SET if s not in specs) or 'aucune'}"
     )
->>>>>>> origin/main
 
 
 @app.command("qa")
