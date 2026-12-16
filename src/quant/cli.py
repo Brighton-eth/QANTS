@@ -134,6 +134,49 @@ def data_query(
     typer.echo(store.query(sql).to_string(max_rows=50))
 
 
+costs_app = typer.Typer(help="Modèle de coûts (FR-BT-02).", no_args_is_help=True)
+app.add_typer(costs_app, name="costs")
+
+
+@costs_app.command("show")
+def costs_show() -> None:
+    """Affiche le coût aller-retour d'un ordre au marché et d'un ordre limite par venue."""
+    from quant.backtest.costs import BP, CostModel
+
+    for venue in settings.load_costs().venues:
+        m = CostModel.for_venue(venue)
+        typer.echo(
+            f"{venue:13} aller-retour taker {2 * m.rate('taker') / BP:5.2f} pb, "
+            f"maker {2 * m.rate('maker') / BP:5.2f} pb, funding {'oui' if m.funding else 'non'}"
+        )
+
+
+@costs_app.command("estimate")
+def costs_estimate() -> None:
+    """Estime le demi-spread (Abdi-Ranaldo) sur les barres -> data/reports/costs.json."""
+    import json
+
+    from quant.backtest.costs import calibration_report
+    from quant.data import store
+
+    out = []
+    for inst in settings.instruments().instruments:
+        venues = [inst.venue] + (["binance_um"] if inst.perp else [])
+        for venue in venues:
+            if not store.has_bars(inst.symbol, venue=venue):
+                continue
+            bars = store.read_bars(inst.symbol, ["ts", "high", "low", "close"], venue=venue)
+            r = {"instrument": inst.symbol, **calibration_report(bars, venue)}
+            out.append(r)
+            verdict = "prudent" if r["config_prudent"] else "SOUS-ESTIMÉ"
+            typer.echo(
+                f"{inst.symbol} [{venue}] demi-spread 90 j {r['half_spread_bp_90d']} pb, "
+                f"config {r['half_spread_bp_config']} pb : {verdict}"
+            )
+    settings.ensure_dirs()
+    (settings.REPORTS / "costs.json").write_text(json.dumps({"costs": out}, indent=1))
+
+
 @app.command("qa")
 def qa() -> None:
     """Contrôle qualité de tous les instruments présents -> data/reports/quality.json."""
