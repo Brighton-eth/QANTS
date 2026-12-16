@@ -16,6 +16,7 @@ uv run quant config check      # valide config/*.yaml
 ```bash
 uv run quant data binance                  # archives data.binance.vision : barres + funding
 uv run quant data binance --source api --no-funding   # secours : API data-api.binance.vision (barres seules)
+uv run quant data binance --venue binance_um --no-funding   # perpétuels USDⓈ-M 1 min -> <SYMBOL>_um_1m.parquet
 uv run quant data dukascopy                # forex : plusieurs heures, débit limité, reprise automatique
 uv run quant qa                            # -> data/reports/quality.json
 uv run quant explore                       # -> data/reports/explore.json
