@@ -9,7 +9,8 @@ Barre par barre, avec de vrais ordres :
   vente que si le plus haut dépasse strictement la limite. Option file d'attente :
   ``penetration_bp`` exige de traverser la limite d'autant. Ouverture au-delà de la limite :
   remplissage à l'ouverture (meilleur prix). Coût maker. Durée de vie ``ttl`` barres, puis
-  annulation, ou ordre au marché à l'ouverture suivante si ``fallback_market``.
+  annulation, ou ordre au marché à l'ouverture suivante si ``fallback_market`` (ou, avec
+  ``fallback_exit``, seulement pour une sortie : une position n'est jamais laissée ouverte).
 
 Le P&L suit la convention du mode vectorisé (fraction du capital, référence = clôture
 précédente) : avec des ordres au marché, les deux modes donnent le même résultat.
@@ -34,6 +35,7 @@ class OrderPolicy:
     ttl: int = 1
     penetration_bp: float = 0.0
     fallback_market: bool = False
+    fallback_exit: bool = False  # sortie (réduction vers 0) non remplie : marché à l'expiration
 
     def __post_init__(self) -> None:
         if self.ttl < 1 or self.offset_bp < 0 or self.penetration_bp < 0:
@@ -124,7 +126,9 @@ def run(
                 gross[k] = h * (c[k] - ref) / ref
                 if k >= expires:
                     cancelled += 1
-                    pending = (want, np.nan, k + 1, True) if pol.fallback_market else None
+                    exit_ = abs(want) < abs(h)
+                    to_market = pol.fallback_market or (pol.fallback_exit and exit_)
+                    pending = (want, np.nan, k + 1, True) if to_market else None
         else:
             gross[k] = h * (c[k] - ref) / ref
         held[k] = h

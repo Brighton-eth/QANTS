@@ -74,6 +74,22 @@ def test_limit_expiry_cancel_or_fallback_market() -> None:
     assert fb.fills["ts"].tolist() == [idx[3]] and fb.fills["liquidity"].tolist() == ["taker"]
 
 
+def test_fallback_exit_never_leaves_a_position_open() -> None:
+    idx = pd.date_range("2024-01-01", periods=8, freq="1min", tz="UTC")
+    c = [100.0, 100.0, 99.0, 98.0, 98.0, 98.0, 98.0, 98.0]
+    bars = pd.DataFrame(
+        {"open": c, "high": [x + 0.05 for x in c], "low": [x - 1.5 for x in c], "close": c},
+        index=idx,
+    )
+    t = pd.Series([1.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0], index=idx)
+    stuck = eb.run(bars, t, SPOT, policy=eb.OrderPolicy("limit", ttl=2))
+    assert stuck.held.iloc[-1] == 1.0  # sortie limite jamais remplie : position bloquée
+    pol = eb.OrderPolicy("limit", ttl=2, fallback_exit=True)
+    out = eb.run(bars, t, SPOT, policy=pol)
+    assert out.held.iloc[-1] == 0.0
+    assert out.fills["liquidity"].tolist() == ["maker", "taker"]
+
+
 def test_no_lookahead_and_refusals() -> None:
     b = walk(600, seed=3)
     s = reference_signal(b)
