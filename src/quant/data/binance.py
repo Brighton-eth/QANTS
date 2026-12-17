@@ -276,3 +276,41 @@ def funding_archive(symbol: str, months: list[str]) -> pd.DataFrame:
     if not frames:
         raise RuntimeError(f"{symbol} : aucune archive de funding téléchargée")
     return normalize_funding(pd.concat(frames, ignore_index=True))
+
+
+# ------------------------------------------------- positionnement (metrics, 5 min)
+
+METRICS_COLS = {
+    "create_time": "ts",
+    "sum_open_interest": "oi",
+    "sum_open_interest_value": "oi_usd",
+    "count_toptrader_long_short_ratio": "ls_top_accounts",
+    "sum_toptrader_long_short_ratio": "ls_top_positions",
+    "count_long_short_ratio": "ls_accounts",
+    "sum_taker_long_short_vol_ratio": "taker_ratio",
+}
+
+
+def normalize_metrics(df: pd.DataFrame) -> pd.DataFrame:
+    """Instantanés 5 min des perpétuels : intérêt ouvert, ratios long/court, flux preneurs."""
+    df = df.rename(columns=METRICS_COLS)[list(METRICS_COLS.values())]
+    df["ts"] = pd.to_datetime(df["ts"], utc=True)
+    for c in df.columns[1:]:
+        v = pd.to_numeric(df[c], errors="coerce")
+        df[c] = v.where(v > 0)  # zéros publiés = valeur manquante (jamais un ratio nul)
+    return df.sort_values("ts").drop_duplicates("ts").reset_index(drop=True)
+
+
+def metrics_archive(symbol: str, days: list[str]) -> tuple[pd.DataFrame, list[str]]:
+    """Archives journalières data.binance.vision (futures/um/daily/metrics)."""
+    base = settings.instruments().sources.binance_archive
+    urls = [f"{base}/futures/um/daily/metrics/{symbol}/{symbol}-metrics-{d}.zip" for d in days]
+    dests = [
+        settings.RAW / "binance" / "metrics" / symbol / f"{symbol}-metrics-{d}.zip" for d in days
+    ]
+    ok = _archive_months(urls, dests)
+    frames = [read_zip_csv(d.read_bytes()) for d, g in zip(dests, ok, strict=True) if g]
+    missing = [d for d, g in zip(days, ok, strict=True) if not g]
+    if not frames:
+        raise RuntimeError(f"{symbol} : aucune archive de metrics téléchargée")
+    return normalize_metrics(pd.concat(frames, ignore_index=True)), missing

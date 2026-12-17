@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import zipfile
 
+import numpy as np
 import pandas as pd
 
 from quant.data import binance
@@ -144,3 +145,23 @@ def test_fetch_skips_existing(tmp_path) -> None:  # type: ignore[no-untyped-def]
     dest = tmp_path / "x.zip"
     dest.write_bytes(b"data")
     assert binance._fetch("http://x", dest, Boom())  # type: ignore[arg-type]
+
+
+def test_normalize_metrics() -> None:
+    raw = pd.DataFrame(
+        {
+            "create_time": ["2024-06-01 00:05:00", "2024-06-01 00:00:00", "2024-06-01 00:05:00"],
+            "symbol": ["BTCUSDT"] * 3,
+            "sum_open_interest": ["1", "0", "1"],
+            "sum_open_interest_value": ["5e9", "4e9", "5e9"],
+            "count_toptrader_long_short_ratio": ["2.1", "2.0", "2.1"],
+            "sum_toptrader_long_short_ratio": ["1.5", "1.4", "1.5"],
+            "count_long_short_ratio": ["2.2", "2.0", "2.2"],
+            "sum_taker_long_short_vol_ratio": ["0.9", "1.1", "0.9"],
+        }
+    )
+    out = binance.normalize_metrics(raw)
+    assert list(out.columns) == list(binance.METRICS_COLS.values())
+    assert len(out) == 2 and out["ts"].is_monotonic_increasing
+    assert str(out["ts"].dt.tz) == "UTC" and out["ls_accounts"].iloc[0] == 2.0
+    assert np.isnan(out["oi"].iloc[0])  # un zéro publié devient manquant

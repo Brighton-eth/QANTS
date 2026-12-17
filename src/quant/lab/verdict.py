@@ -108,11 +108,14 @@ def _alive(ic_all: float | None, last: dict[str, Any]) -> bool:
     return bool(np.sign(ic) == np.sign(ic_all) and abs(t) >= T_RECENT_MIN)
 
 
-def latest_backtest(hypothesis_id: str) -> dict[str, Any] | None:
-    """Dernier essai terminé avec des métriques de backtest (registre, ajout seul)."""
+def latest_backtest(hypothesis_id: str, trial_id: str | None = None) -> dict[str, Any] | None:
+    """Essai de backtest retenu : ``trial_id`` s'il est donné (celui du rapport publié),
+    sinon le dernier essai terminé avec des métriques (registre, ajout seul)."""
     cur = trials.current()
     cur = cur[(cur["hypothesis_id"] == hypothesis_id) & (cur["status"] == "done")]
     cur = cur.dropna(subset=["dsr", "sharpe_net", "n_trades"])
+    if trial_id is not None and (cur["trial_id"] == trial_id).any():
+        cur = cur[cur["trial_id"] == trial_id]
     if cur.empty:
         return None
     r = cur.iloc[-1]
@@ -136,7 +139,8 @@ def build(hypothesis_id: str) -> dict[str, Any]:
         return json.loads(p.read_text()) if p.exists() else None
 
     ic_rep, ic_final = read("ic.json"), read("ic_final.json")
-    bt = latest_backtest(hyp.id)
+    bt_rep = read("backtest.json")
+    bt = latest_backtest(hyp.id, bt_rep.get("trial_id") if bt_rep else None)
     status, checks = decide(hyp, bt)
     screen = ic_screen(ic_rep)
     out = {
@@ -156,7 +160,7 @@ def build(hypothesis_id: str) -> dict[str, Any]:
         "ic_prefiltre_passe": any(s["passe"] for s in screen),
         "ic": ic_rep,
         "ic_final": ic_final,
-        "backtest_rapport": read("backtest.json"),
+        "backtest_rapport": bt_rep,
         "n_essais": trials.n_trials(hypothesis_id=hyp.id),
     }
     folder.mkdir(parents=True, exist_ok=True)

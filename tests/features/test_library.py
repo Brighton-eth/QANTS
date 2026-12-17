@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from quant.data.panel import asof_funding, macro_age
+from quant.data.panel import asof_funding, asof_metrics, macro_age
 from quant.features import DEFAULT_SET, FeatureSpec, specs_hash
 from tests.causalite.test_features_causal import synthetic_panel
 
@@ -87,3 +87,21 @@ def test_macro_drift_only_at_window_after_event() -> None:
     p["macro_age"] = macro_age(idx, pd.DatetimeIndex([idx[2500]]))
     out = FeatureSpec.of("macro_drift", window=30, days=1).compute(p).iloc[:, 0]
     assert out.notna().sum() == 1 and np.isfinite(out.iloc[2530])
+
+
+def test_asof_metrics_waits_five_minutes() -> None:
+    m = pd.DataFrame(
+        {
+            "ts": pd.to_datetime(["2024-01-01 00:00", "2024-01-01 00:05"], utc=True),
+            "ls_accounts": [1.5, 2.0],
+            "ls_top_positions": [1.0, 1.1],
+            "oi": [1e5, 1.1e5],
+            "oi_usd": [1e9, 1.1e9],
+            "taker_ratio": [0.9, 1.1],
+        }
+    )
+    idx = pd.DatetimeIndex(
+        pd.to_datetime(["2024-01-01 00:04", "2024-01-01 00:05", "2024-01-01 00:09"], utc=True)
+    )
+    out = asof_metrics(idx, m)["ls_accounts"]
+    assert np.isnan(out.iloc[0]) and out.iloc[1] == 1.5 and out.iloc[2] == 1.5
