@@ -89,18 +89,49 @@ def ic_by_regime(
     return out
 
 
+def ic_by_fold(
+    signal: pd.Series,
+    close: pd.Series,
+    test_masks: list[np.ndarray],
+    horizons: tuple[int, ...] = HORIZONS,
+) -> dict[str, Any]:
+    """IC sur chaque bloc de test walk-forward, et stabilité du signe entre blocs.
+
+    ``stable`` : part des blocs (IC calculable) dont le signe est celui de l'IC moyen.
+    """
+    sig = signal.reindex(close.index)
+    fwd = {h: forward_return(close, h) for h in horizons}
+    per = [[ic_row(sig[m], fwd[h][m], h) for h in horizons] for m in test_masks]
+    stable = []
+    for j, h in enumerate(horizons):
+        vals = [row[j]["ic"] for row in per if row[j]["ic"] is not None]
+        mean = float(np.mean(vals)) if vals else float("nan")
+        same = sum(np.sign(v) == np.sign(mean) for v in vals) / len(vals) if vals else None
+        stable.append(
+            {
+                "h": h,
+                "ic_mean": round(mean, 5) if vals else None,
+                "stable": round(float(same), 2) if same is not None else None,
+            }
+        )
+    return {"per_fold": per, "summary": stable}
+
+
 def report(
     features: pd.DataFrame,
     close: pd.Series,
     regime: pd.Series | None = None,
     horizons: tuple[int, ...] = HORIZONS,
+    test_masks: list[np.ndarray] | None = None,
 ) -> dict[str, Any]:
-    """IC de chaque colonne de ``features`` par horizon, et par régime si fourni."""
+    """IC de chaque colonne par horizon, par régime et par bloc walk-forward si fournis."""
     out: dict[str, Any] = {"horizons": list(horizons), "features": {}}
     for col in features.columns:
         entry: dict[str, Any] = {"all": ic_by_horizon(features[col], close, horizons)}
         if regime is not None:
             entry["regime"] = ic_by_regime(features[col], close, regime, horizons)
+        if test_masks:
+            entry["folds"] = ic_by_fold(features[col], close, test_masks, horizons)
         out["features"][str(col)] = entry
     if regime is not None:
         share = regime.reindex(close.index).value_counts(normalize=True)
@@ -134,11 +165,47 @@ def latest_regimes(symbol: str) -> pd.DataFrame | None:
     return pd.read_parquet(files[-1]) if files else None
 
 
-def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) -> dict[str, Any]:
-    """IC d'une hypothèse sur la partie recherche ; essai inscrit au registre, rapport JSON."""
+def _evaluate(
+    hyp_id: str,
+    fs: list[Any],
+    sym: str,
+    panel: pd.DataFrame,
+    with_folds: bool,
+) -> dict[str, Any]:
+    from quant.lab import walkforward
+
+    feats = pd.concat([f.compute(panel) for f in fs], axis=1)
+    probs = latest_regimes(sym)
+    regime = regime_at(probs, pd.DatetimeIndex(panel.index)) if probs is not None else None
+    masks = None
+    fold_info: list[dict[str, object]] = []
+    if with_folds:
+        fl = list(
+            walkforward.folds(
+                pd.DatetimeIndex(panel.index), horizon=f"{max(HORIZONS)}min", embargo="1D"
+            )
+        )
+        masks = [f.test for f in fl]
+        fold_info = [f.to_dict() for f in fl]
+    rep = report(feats, panel["close"], regime, test_masks=masks)
+    if fold_info:
+        rep["folds"] = fold_info
+    rep["period"] = [str(panel.index[0]), str(panel.index[-1])]
+    return rep
+
+
+def _write(hyp_id: str, name: str, out: dict[str, Any]) -> None:
     import json
 
     from quant import settings
+
+    dest = settings.REPORTS / "lab" / hyp_id
+    dest.mkdir(parents=True, exist_ok=True)
+    (dest / name).write_text(json.dumps(out, indent=1, ensure_ascii=False))
+
+
+def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) -> dict[str, Any]:
+    """IC d'une hypothèse sur la partie recherche ; essai inscrit au registre, rapport JSON."""
     from quant.data.panel import build_panel, fingerprint
     from quant.lab import journal, split, trials
 
@@ -160,18 +227,44 @@ def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) 
             fingerprint(panel),
         )
         try:
-            feats = pd.concat([f.compute(panel) for f in fs], axis=1)
-            probs = latest_regimes(sym)
-            regime = regime_at(probs, pd.DatetimeIndex(panel.index)) if probs is not None else None
-            rep = report(feats, panel["close"], regime)
+            rep = _evaluate(hyp.id, fs, sym, panel, with_folds=True)
         except Exception:
             trials.finish(tid, "failed")
             raise
         trials.finish(tid, "done")
-        rep["trial_id"] = tid
-        rep["period"] = [str(panel.index[0]), str(panel.index[-1])]
-        out["instruments"][sym] = rep
-    dest = settings.REPORTS / "lab" / hyp.id
-    dest.mkdir(parents=True, exist_ok=True)
-    (dest / "ic.json").write_text(json.dumps(out, indent=1, ensure_ascii=False))
+        out["instruments"][sym] = {**rep, "trial_id": tid}
+    _write(hyp.id, "ic.json", out)
+    return out
+
+
+def run_final(
+    hypothesis_id: str, specs: list[str], symbols: list[str] | None = None, *, confirm: bool
+) -> dict[str, Any]:
+    """IC sur le bloc final : une seule lecture par signal, inscrite avant lecture."""
+    from quant.data.panel import build_panel
+    from quant.lab import final, journal, split, trials
+
+    hyp = journal.require_testable(hypothesis_id)
+    fs = [parse_spec(s) for s in specs]
+    syms = sorted(symbols or hyp.instruments)
+    feats = [f.to_dict() for f in fs]
+    tid = final.unlock(
+        hyp.id, {"symbols": syms, "features": feats, "horizons": HORIZONS}, confirm=confirm
+    )
+    out: dict[str, Any] = {
+        "hypothesis_id": hyp.id,
+        "features": feats,
+        "final_start": split.final_block_start().isoformat(),
+        "trial_id": tid,
+        "instruments": {},
+    }
+    try:
+        for sym in syms:
+            panel = final.final_part(build_panel(sym))
+            out["instruments"][sym] = _evaluate(hyp.id, fs, sym, panel, with_folds=False)
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    trials.finish(tid, "done")
+    _write(hyp.id, "ic_final.json", out)
     return out

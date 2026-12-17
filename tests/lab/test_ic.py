@@ -122,3 +122,6 @@ def test_run_refuses_without_fiche_and_logs_trial(
     assert trials.current()["status"].tolist() == ["done"]
     saved = json.loads((tmp_path / "reports/lab/H-002/ic.json").read_text())
     assert saved["hypothesis_id"] == "H-002"
+    folds = r["features"]["ret_z_h30_window1440"]["folds"]
+    assert len(folds["per_fold"]) == len(r["folds"]) == 5
+    assert all(0 <= x["stable"] <= 1 for x in folds["summary"] if x["stable"] is not None)

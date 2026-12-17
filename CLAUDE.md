@@ -22,7 +22,8 @@ Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
 5. Ne jamais effacer ni réécrire research/trials.parquet. Chaque essai compte
    dans le Sharpe déflaté.
 6. Ne jamais lire le bloc final de test (20 % les plus récents) sauf via
-   `quant lab final --hypothesis <id>`, sur demande explicite de l'utilisateur.
+   `quant lab final <id> --feature ... --confirm`, sur demande explicite de l'utilisateur.
+   Une seule lecture par signal ; elle est inscrite au registre des essais avant lecture.
 7. Ne jamais passer en mode live, ni modifier config/risk.yaml (limites,
    paliers de capital), sans demande explicite de l'utilisateur.
 8. Aucun secret dans le code, les tests, les journaux ou les commits.

@@ -308,6 +308,72 @@ def lab_ic(
                 for x in entry["all"]
             )
             typer.echo(f"  {col:<32} {cells}")
+            if "folds" in entry:
+                stab = "  ".join(
+                    f"{x['h']:>3}m {x['stable']:.0%}" if x["stable"] is not None else "—"
+                    for x in entry["folds"]["summary"]
+                )
+                typer.echo(f"  {'  même signe sur les plis':<32} {stab}")
+
+
+@lab_app.command("final")
+def lab_final(
+    hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")],
+    feature: Annotated[list[str], typer.Option(help="même signal que pour quant lab ic")],
+    symbol: Annotated[
+        list[str] | None, typer.Option(help="défaut : instruments de la fiche")
+    ] = None,
+    confirm: Annotated[
+        bool, typer.Option("--confirm", help="lecture unique du bloc final, inscrite au journal")
+    ] = False,
+) -> None:
+    """Lit le bloc final (20 % récents) UNE fois pour ce signal (FR-LAB-05)."""
+    from quant.lab import final, ic, journal, split
+
+    if not confirm:
+        typer.echo(
+            f"Bloc final verrouillé (depuis le {split.final_block_start().date()}). "
+            "Une seule lecture par signal : relancer avec --confirm sur demande explicite.",
+            err=True,
+        )
+        raise typer.Exit(1)
+    try:
+        rep = ic.run_final(hypothesis, feature, symbol, confirm=True)
+    except (journal.HypothesisRefused, final.FinalBlockLocked) as e:
+        typer.echo(f"Refusé : {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"Bloc final ouvert, essai {rep['trial_id']} (lecture définitive)")
+    for sym, r in rep["instruments"].items():
+        typer.echo(f"\n{sym}  {r['period'][0][:10]} -> {r['period'][1][:10]}")
+        for col, entry in r["features"].items():
+            cells = "  ".join(
+                f"{x['h']:>3}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
+                for x in entry["all"]
+            )
+            typer.echo(f"  {col:<32} {cells}")
+
+
+@lab_app.command("folds")
+def lab_folds(
+    symbol: Annotated[str, typer.Argument(help="ex. BTCUSDT")],
+    n_folds: Annotated[int, typer.Option(help="nombre de plis")] = 5,
+    horizon: Annotated[str, typer.Option(help="durée d'étiquette purgée")] = "240min",
+    embargo: Annotated[str, typer.Option(help="marge avant chaque test")] = "1D",
+) -> None:
+    """Plis walk-forward purgés de la partie recherche (aucune donnée du bloc final)."""
+    import pandas as pd
+
+    from quant.data.panel import build_panel
+    from quant.lab import split, walkforward
+
+    idx = pd.DatetimeIndex(split.research_part(build_panel(symbol)).index)
+    for f in walkforward.folds(idx, n_folds, horizon, embargo):
+        end = str(f.train_end)[:16] if f.train_end is not None else "—"
+        typer.echo(
+            f"pli {f.k}  apprentissage -> {end} ({f.n_train:>9,})   "
+            f"test {str(f.test_start)[:16]} -> {str(f.test_end)[:16]} ({f.n_test:>9,})"
+        )
+    typer.echo(f"Bloc final verrouillé à partir du {split.final_block_start().date()}")
 
 
 features_app = typer.Typer(help="Features causales (M3).", no_args_is_help=True)

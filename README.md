@@ -26,7 +26,9 @@ uv run quant console build                 # -> console/index.html (Avancement, 
 uv run quant features build ETHUSDT       # features causales (cache data/features/<hash>/)
 uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
-uv run quant lab ic H-002 --feature ret_z:h=240   # IC Spearman par horizon et par régime (hors bloc final)
+uv run quant lab ic H-002 --feature ret_z:h=240   # IC Spearman par horizon, régime et pli walk-forward (hors bloc final)
+uv run quant lab folds BTCUSDT             # plis walk-forward purgés (purge + embargo)
+uv run quant lab final H-002 --feature ret_z:h=240 --confirm   # bloc final : UNE lecture par signal, journalisée
 ```
 
 Les fichiers déjà téléchargés (`data/raw/`) ne sont jamais retéléchargés.
