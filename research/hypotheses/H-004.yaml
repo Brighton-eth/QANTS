@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.4), à valider par le chercheur.
+id: H-004
+titre: BTC entraîne ETH (lead-lag)
+intuition: >
+  BTC est le marché le plus liquide et absorbe l'information en premier ; ETH suivrait
+  avec un léger retard. Quand ETH est en retard sur le mouvement récent de BTC (écart
+  de rendement sur h minutes), on se positionne sur ETH dans le sens de BTC et on sort
+  quand l'écart est refermé.
+famille: lead_lag
+instruments: [ETHUSDT]
+features: [lead_ret_h5, lead_ret_h15, lead_ret_h60]
+etiquette: {type: triple_barriere, k_sigma: 1.5, horizon_min: 60}
+parametres: {meneur: BTCUSDT, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon
