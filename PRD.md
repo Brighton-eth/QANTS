@@ -348,7 +348,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 **EPIC-7 · Paper trading (phase 4, semaines 19 à 24).** Terminé quand : performance réelle au moins égale à 50 % du backtest sur 6 semaines, aucun incident d'exécution inexpliqué.
 
 - [ ] T-7.1 Flux WebSocket et reconstruction des barres (FR-ING-06)
-- [ ] T-7.2 Adaptateur ccxt sur le testnet Binance (FR-EXE-01, 02)
+- [x] T-7.2 Adaptateur ccxt sur le testnet Binance (FR-EXE-01, 02)
 - [ ] T-7.3 Réconciliation, markout, implementation shortfall (FR-EXE-03, 04)
 - [ ] T-7.4 Déploiement VPS, alertes, journaux rejouables (FR-OPS-02 à 04)
 - [ ] T-7.5 Cockpit avec P&L et consommation réelle des limites (FR-UI-02)
