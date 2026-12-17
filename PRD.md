@@ -334,7 +334,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 **EPIC-5 · Premières hypothèses (phase 2, semaines 6 à 14).** Terminé quand : 3 signaux indépendants validés, ou 30 hypothèses testées sans succès (retour au cadrage).
 
 - [ ] T-5.1 H-001 saisonnalité horaire
-- [ ] T-5.2 H-002 retour à la moyenne sur 4 h
+- [x] T-5.2 H-002 retour à la moyenne sur 4 h
 - [ ] T-5.3 H-003 funding extrême
 - [ ] T-5.4 Hypothèses suivantes, une par fiche : lead-lag BTC→ETH, positionnement de la foule, annonces macro, momentum intraday
 

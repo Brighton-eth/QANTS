@@ -223,6 +223,7 @@ li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}l
    <div class="grid">
     <article class="card s5" id="labFiche"></article>
     <article class="card s7" id="labVerdict"></article>
+    <article class="card s12" id="labBt"></article>
     <article class="card s12"><div class="chead"><div><h2>IC de Spearman par horizon et par régime</h2><p class="xs ter" id="labIcSub"></p></div></div><div class="tw"><table class="heat"><thead id="labIcHead"></thead><tbody id="labIc"></tbody></table></div><p class="xs ter">Bleu : IC négatif (retour à la moyenne) · orange : IC positif (tendance) · grisé : |t| &lt; 2, non significatif. t calculé sur n/h observations indépendantes.</p></article>
     <article class="card s7"><div class="chead"><div><h2>Walk-forward purgé</h2><p class="xs ter" id="labWfSub"></p></div></div><div class="tw"><table class="heat"><thead id="labWfHead"></thead><tbody id="labWf"></tbody></table></div><p class="xs ter">IC mesuré sur chaque bloc de test, jamais vu à l'apprentissage. La courbe de gains walk-forward viendra avec le moteur de backtest (EPIC-4).</p></article>
     <article class="card s5" id="labFinal"></article>
@@ -536,6 +537,23 @@ function renderLabo() {
  $('labWfHead').innerHTML = head('Bloc de test');
  $('labWfSub').textContent = R && R.folds ? `${R.folds.length} plis · ${labFeat.replace('_window1440', '')} · purge ${Math.max(...H)} min + embargo 1 j` : '';
  $('labWf').innerHTML = W ? R.folds.map((f, i) => `<tr><td class="xs"><b>Pli ${f.k}</b> <span class="ter">${esc(f.test_start.slice(0, 7))} → ${esc(f.test_end.slice(0, 7))}</span></td>${W.per_fold[i].map(icCell).join('')}</tr>`).join('') + `<tr><td class="xs sec">Même signe</td>${W.summary.map(x => `<td class="c num">${x.stable == null ? '—' : nf(x.stable * 100, 0) + ' %'}</td>`).join('')}</tr>` : '<tr><td class="xs ter">Relancer quant lab ic pour les plis.</td></tr>';
+ const BT = L.backtest_rapport;
+ if (!BT) $('labBt').innerHTML = `<div class="chead"><div><h2>Backtest walk-forward</h2><p class="xs ter">Pas encore lancé</p></div></div><p class="xs"><code>uv run quant lab backtest ${esc(L.id)} --feature …</code></p>`;
+ else {
+  const C = BT.courbe, O = BT.oos, cf = BT.config, n = C.net.length, W = 1000, H = 220, pl = 46, pr = 10, pt = 12, pb = 24;
+  const all = C.net.concat(C.brut), mn = Math.min(0, ...all), mx = Math.max(0, ...all);
+  const X = i => pl + i * (W - pl - pr) / Math.max(1, n - 1), Y = v => pt + (mx - v) / ((mx - mn) || 1) * (H - pt - pb);
+  const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  let first = C.oos.indexOf(1); const shade = first >= 0 ? `<rect x="${X(first)}" y="${pt}" width="${X(n - 1) - X(first)}" height="${H - pt - pb}" fill="var(--accent-soft)" opacity=".45"/><text x="${X(first) + 6}" y="${H - pb - 8}" fill="var(--txt3)" font-size="11">hors échantillon (plis de test)</text>` : '';
+  const ticks = [mn, 0, mx].filter((v, i, a) => a.indexOf(v) === i).map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--bord)"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--txt3)" font-size="11">${nf(v * 100, 0)} %</text>`).join('');
+  const yrs = C.jour.map((d, i) => [d, i]).filter(([d], i, a) => i === 0 || d.slice(0, 4) !== a[i - 1][0].slice(0, 4)).map(([d, i]) => `<text x="${X(i)}" y="${H - 6}" fill="var(--txt3)" font-size="11">${d.slice(0, 4)}</text>`).join('');
+  const per = Object.entries(BT.instruments).map(([s, r]) => `<tr><td><b>${esc(NAME[s] || s)}</b></td><td class="r num">${nf(r.trades)}</td><td class="r num">${nf(r.brut_par_trade_pb, 2)} pb</td><td class="r num">${nf(r.cout_aller_retour_pb, 1)} pb</td><td class="r num">${nf(r.net * 100, 0)} %</td></tr>`).join('');
+  $('labBt').innerHTML = `<div class="chead"><div><h2>Backtest walk-forward, net de coûts</h2><p class="xs ter">${esc(cf.feature.name || '')} ${esc(JSON.stringify(cf.feature.params || {}))} · seuil ${nf(cf.seuil, 1)} · tenue ${cf.hold_min} min · ${esc(cf.direction)} · ${esc(VENUE[cf.venue] || cf.venue)}${cf.exclude_regime ? ' · hors ' + esc(cf.exclude_regime) : ''} · essai ${esc(BT.trial_id)}</p></div><span class="bdg ${O.sharpe_net > 0 ? 'b-s' : 'b-d'}">Sharpe net ${nf(O.sharpe_net, 2)}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="P&L cumulé brut et net">${shade}${ticks}${yrs}<path d="${path(C.brut)}" fill="none" stroke="var(--txt3)" stroke-width="1.4" stroke-dasharray="5 4"/><path d="${path(C.net)}" fill="none" stroke="${O.sharpe_net > 0 ? 'var(--up)' : 'var(--dn)'}" stroke-width="2"/></svg>
+  <p class="xs ter">Trait plein : P&L net cumulé · pointillé : brut, avant coûts · en % du capital, sans capitalisation.</p>
+  <div class="tw"><table><thead><tr><th>Instrument</th><th class="r">Trades</th><th class="r">Brut par trade</th><th class="r">Coût aller-retour</th><th class="r">Net cumulé</th></tr></thead><tbody>${per}</tbody></table></div>
+  <dl><dt>Sharpe déflaté hors échantillon</dt><dd>${nf(O.dsr, 3)} (N = ${O.n_essais} essais)</dd><dt>Trades hors échantillon</dt><dd>${nf(O.n_trades)}</dd></dl>`;
+ }
  const FB = L.ic_final;
  $('labFinal').innerHTML = `<div class="chead"><div><h2>Bloc final</h2><p class="xs ter">20 % les plus récents, depuis le ${L.ic ? esc(L.ic.research_end.slice(0, 10)) : '—'}</p></div><span class="bdg ${FB ? 'b-a' : 'b-v'}">${FB ? 'Lu une fois' : 'Verrouillé'}</span></div>` + (FB && FB.instruments[labSym] ? `<p class="xs sec">Essai ${esc(FB.trial_id)} · lecture définitive.</p><div class="tw"><table class="heat"><thead>${head('Feature')}</thead><tbody>${Object.entries(FB.instruments[labSym].features).map(([f, e]) => `<tr><td class="xs"><b>${esc(f.replace('_window1440', ''))}</b></td>${e.all.map(icCell).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="xs sec">Une seule lecture par signal, inscrite au registre avant lecture :</p><p class="xs"><code>uv run quant lab final ${esc(L.id)} --feature … --confirm</code></p><p class="xs ter">À lancer seulement quand le signal est figé et que vous le décidez.</p>`);
 }

@@ -156,6 +156,7 @@ def build(hypothesis_id: str) -> dict[str, Any]:
         "ic_prefiltre_passe": any(s["passe"] for s in screen),
         "ic": ic_rep,
         "ic_final": ic_final,
+        "backtest_rapport": read("backtest.json"),
         "n_essais": trials.n_trials(hypothesis_id=hyp.id),
     }
     folder.mkdir(parents=True, exist_ok=True)
