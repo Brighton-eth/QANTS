@@ -328,7 +328,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 **EPIC-4 · Moteur de backtest (semaines 4 à 6).** Terminé quand : mode vectorisé et mode événementiel concordent à 0,1 % sur un signal de référence.
 
 - [x] T-4.1 Mode vectorisé avec coûts obligatoires (FR-BT-01, 02)
-- [ ] T-4.2 Mode événementiel, ordres limites, décalage t+1 (FR-BT-03, 04)
+- [x] T-4.2 Mode événementiel, ordres limites, décalage t+1 (FR-BT-03, 04)
 - [ ] T-4.3 Funding payé ou reçu sur les positions en perpétuels
 
 **EPIC-5 · Premières hypothèses (phase 2, semaines 6 à 14).** Terminé quand : 3 signaux indépendants validés, ou 30 hypothèses testées sans succès (retour au cadrage).
