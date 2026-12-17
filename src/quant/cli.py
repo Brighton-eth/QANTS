@@ -382,6 +382,10 @@ def lab_backtest(
     heures: Annotated[
         str | None, typer.Option(help="entrées seulement à ces heures UTC, ex. 0-7")
     ] = None,
+    colonne: Annotated[
+        str | None, typer.Option(help="colonne de la feature, ex. z (défaut : la première)")
+    ] = None,
+    cote: Annotated[str, typer.Option(help="deux, long ou court")] = "deux",
 ) -> None:
     """Backtest net de coûts, walk-forward hors bloc final ; essai inscrit, verdict à jour."""
     from typing import cast
@@ -389,12 +393,20 @@ def lab_backtest(
     from quant.backtest.vectorized import BacktestRefused
     from quant.lab import backtest, journal
 
+    if cote not in ("deux", "long", "court"):
+        typer.echo("cote : deux, long ou court", err=True)
+        raise typer.Exit(1)
     if direction not in ("reversion", "tendance"):
         typer.echo("direction : reversion ou tendance", err=True)
         raise typer.Exit(1)
     try:
         hyp = journal.require_testable(hypothesis)
-        thr = seuil if seuil is not None else float(hyp.parametres.get("seuil_entree_z", 2.0))
+        par = hyp.parametres
+        thr = (
+            seuil
+            if seuil is not None
+            else float(par.get("seuil_entree_z", par.get("seuil_funding_z", 2.0)))
+        )
         h = hold if hold is not None else hyp.etiquette.horizon_min
         excl = hyp.parametres.get("exclure_regime")
         rep = backtest.run(
@@ -407,8 +419,10 @@ def lab_backtest(
             symbol,
             str(excl) if excl else None,
             _hours(heures),
+            colonne,
+            cast(backtest.Side, cote),
         )
-    except (journal.HypothesisRefused, BacktestRefused, FileNotFoundError) as e:
+    except (journal.HypothesisRefused, BacktestRefused, FileNotFoundError, KeyError) as e:
         typer.echo(f"Refusé : {e}", err=True)
         raise typer.Exit(1) from e
     o = rep["oos"]

@@ -99,3 +99,21 @@ def test_hours_filter_blocks_entries(lab: Path, monkeypatch: pytest.MonkeyPatch)
     assert night["config"]["heures_utc"] == [3]
     ratio = night["instruments"]["BTCUSDT"]["trades"] / every["instruments"]["BTCUSDT"]["trades"]
     assert 0.02 < ratio < 0.07  # une heure sur 24
+
+
+def test_pick_column() -> None:
+    f = pd.DataFrame({"rate": [0.1, 0.2], "z": [1.0, 2.0]})
+    assert backtest.pick(f, None).name == "rate"
+    assert backtest.pick(f, "z").tolist() == [1.0, 2.0]
+    g = f.add_prefix("funding_days30:")
+    assert backtest.pick(g, "z").name == "funding_days30:z"
+    with pytest.raises(KeyError, match="colonnes"):
+        backtest.pick(f, "absente")
+
+
+def test_extreme_rule_side() -> None:
+    sig = pd.Series([0.0, 3.0, 0.0, -3.0, 0.0, 3.0])
+    both = backtest.extreme_rule(sig, 2.0, 5)
+    assert both.tolist() == [0, -1, 0, 1, 0, -1]
+    assert backtest.extreme_rule(sig, 2.0, 5, side="long").tolist() == [0, 0, 0, 1, 0, 0]
+    assert backtest.extreme_rule(sig, 2.0, 5, side="court").tolist() == [0, -1, 0, 0, 0, -1]

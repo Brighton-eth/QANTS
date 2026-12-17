@@ -7,6 +7,9 @@ Règle « écart extrême » (retour à la moyenne ou suivi de tendance) :
 - sortie après ``hold`` minutes, ou dès que le signal repasse de l'autre côté de 0 ;
 - exécution par le moteur (ouverture de t+1, coûts de la venue, funding s'il y a lieu).
 
+Le signal est la première colonne de la feature, ou ``column`` si elle est donnée
+(ex. ``z`` pour ``funding``, dont la première colonne est le taux brut).
+
 Mesures hors échantillon : rendements nets journaliers des blocs de test walk-forward
 (le premier bloc ne sert jamais de test). Sharpe annualisé (365 j), DSR avec le N global
 du registre, nombre de trades = entrées. Le bloc final n'est jamais lu ici.
@@ -25,6 +28,7 @@ from quant.backtest import vectorized as vb
 from quant.lab import ic, journal, metrics, split, trials, verdict, walkforward
 
 Direction = Literal["reversion", "tendance"]
+Side = Literal["deux", "long", "court"]
 DAYS_PER_YEAR = 365.0
 
 
@@ -35,8 +39,12 @@ def extreme_rule(
     direction: Direction = "reversion",
     blocked: pd.Series | None = None,
     size: float = 1.0,
+    side: Side = "deux",
 ) -> pd.Series:
-    """Position cible décidée à chaque clôture (machine à états, causale)."""
+    """Position cible décidée à chaque clôture (machine à états, causale).
+
+    ``side`` limite les entrées aux positions longues ou courtes (« deux » : les deux).
+    """
     z = signal.to_numpy(dtype="float64")
     block = (
         blocked.reindex(signal.index).fillna(False).to_numpy(dtype=bool)
@@ -53,9 +61,22 @@ def extreme_rule(
             if since >= hold or crossed:
                 pos = 0.0
         if pos == 0.0 and np.isfinite(v) and abs(v) > threshold and not block[t]:
-            pos, since = sgn * np.sign(v) * size, 0
+            new = sgn * np.sign(v) * size
+            if (side == "long" and new < 0) or (side == "court" and new > 0):
+                new = 0.0
+            pos, since = new, 0
         out[t] = pos
     return pd.Series(out, index=signal.index, name="target")
+
+
+def pick(frame: pd.DataFrame, column: str | None) -> pd.Series:
+    """Colonne du signal : ``column`` si donnée, sinon la première."""
+    if column is None:
+        return frame.iloc[:, 0]
+    hits = [c for c in frame.columns if c == column or str(c).endswith(f":{column}")]
+    if len(hits) != 1:
+        raise KeyError(f"colonne {column!r} absente ; colonnes : {list(frame.columns)}")
+    return frame[hits[0]]
 
 
 def daily(r: pd.Series) -> pd.Series:
@@ -72,6 +93,8 @@ def run(
     symbols: list[str] | None = None,
     exclude_regime: str | None = None,
     hours: list[int] | None = None,
+    column: str | None = None,
+    side: Side = "deux",
 ) -> dict[str, Any]:
     """Backtest net de coûts sur la partie recherche ; essai inscrit, verdict régénéré."""
     from quant import settings
@@ -91,6 +114,8 @@ def run(
         "symbols": syms,
         "exclude_regime": exclude_regime,
         "heures_utc": sorted(hours) if hours else None,
+        "colonne": column,
+        "cote": side,
     }
     panels = {s: split.research_part(build_panel(s)) for s in syms}
     tid = trials.start(hyp.id, cfg, "|".join(fingerprint(p) for p in panels.values()))
@@ -129,7 +154,7 @@ def _evaluate(
     for sym, panel in panels.items():
         mk = market.load(sym, venue)
         bars = split.research_part(mk.bars)
-        sig = spec.compute(panel).iloc[:, 0].reindex(bars.index)
+        sig = pick(spec.compute(panel), cfg.get("colonne")).reindex(bars.index)
         blocked = None
         if cfg["exclude_regime"]:
             probs = ic.latest_regimes(sym)
@@ -141,7 +166,7 @@ def _evaluate(
                 pd.DatetimeIndex(bars.index).hour.isin(cfg["heures_utc"]), index=bars.index
             )
             blocked = off if blocked is None else (blocked | off)
-        tgt = extreme_rule(sig, threshold, hold, direction, blocked, size)
+        tgt = extreme_rule(sig, threshold, hold, direction, blocked, size, cfg.get("cote", "deux"))
         res = vb.run(bars, tgt, mk.cost, funding=mk.funding, max_leverage=max_lev)
         entries = int(((tgt != 0) & (tgt.shift(fill_value=0.0) == 0)).sum())
         n_trades += entries
