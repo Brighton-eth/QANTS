@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.5), à valider par le chercheur.
+id: H-009
+titre: Pression des ordres agresseurs
+intuition: >
+  Le ratio achats/ventes des ordres agresseurs (taker) sur les perpétuels mesure qui
+  traverse le carnet. Une pression acheteuse anormale sur une heure (z-score sur 30 jours)
+  pourrait annoncer une continuation (information) ou un retournement (épuisement). Le
+  signe est fixé par l'IC hors bloc final, avant tout backtest.
+famille: microstructure
+instruments: [BTCUSDT, ETHUSDT]
+features: [taker_flow_window60_days30]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

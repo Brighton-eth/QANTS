@@ -105,3 +105,35 @@ def test_asof_metrics_waits_five_minutes() -> None:
     )
     out = asof_metrics(idx, m)["ls_accounts"]
     assert np.isnan(out.iloc[0]) and out.iloc[1] == 1.5 and out.iloc[2] == 1.5
+
+
+def test_taker_flow_positive_when_buyers_dominate() -> None:
+    idx = pd.date_range("2024-01-01", periods=3000, freq="1min", tz="UTC")
+    tr = np.where(np.arange(3000) < 2900, 1.0, 1.5) * np.exp(
+        np.random.default_rng(4).normal(0, 0.05, 3000)
+    )
+    out = FeatureSpec.of("taker_flow", window=30, days=1).compute(
+        pd.DataFrame({"taker_ratio": tr}, index=idx)
+    )
+    assert out.iloc[-1, 0] > 2
+
+
+def test_smart_gap_is_top_minus_crowd() -> None:
+    p = synthetic_panel(5000)
+    p["ls_top_positions"] = p["ls_accounts"]
+    out = FeatureSpec.of("smart_gap", days=1).compute(p).iloc[:, 0].dropna()
+    assert len(out) > 0 and np.allclose(out, 0)
+
+
+def test_oi_price_sign() -> None:
+    """Hausse du prix et de l'OI : produit positif ; hausse du prix et OI en baisse : négatif."""
+    idx = pd.date_range("2024-01-01", periods=3000, freq="1min", tz="UTC")
+    rng = np.random.default_rng(5)
+    noise = np.cumsum(rng.normal(0, 1e-3, 3000))
+    up = np.r_[np.zeros(2800), np.linspace(0, 0.05, 200)]
+    p = pd.DataFrame(
+        {"close": 100 * np.exp(noise + up), "oi": 1e5 * np.exp(noise * 0.3 + up)}, index=idx
+    )
+    assert FeatureSpec.of("oi_price", h=60, days=1).compute(p).iloc[-1, 0] > 0
+    p["oi"] = 1e5 * np.exp(noise * 0.3 - up)
+    assert FeatureSpec.of("oi_price", h=60, days=1).compute(p).iloc[-1, 0] < 0

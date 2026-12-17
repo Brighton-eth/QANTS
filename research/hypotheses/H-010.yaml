@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.5), à valider par le chercheur.
+id: H-010
+titre: Gros comptes contre la foule
+intuition: >
+  Binance publie le ratio long/court des meilleurs traders (en positions) et celui de
+  tous les comptes. Quand les gros comptes sont nettement plus acheteurs que la foule
+  (écart des z-scores sur 30 jours), on suit les gros comptes. Ce signal se veut distinct
+  de H-006, qui ne regarde que la foule ; la corrélation avec S-001 est mesurée.
+famille: positionnement
+instruments: [BTCUSDT, ETHUSDT]
+features: [smart_gap_days30]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 480}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

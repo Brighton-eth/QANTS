@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.5), à valider par le chercheur.
+id: H-012
+titre: Prime du perpétuel sur le spot
+intuition: >
+  L'écart entre le perpétuel et le spot mesure l'appétit pour le levier. Une prime
+  anormalement élevée (z-score sur 1 jour) signalerait un excès d'acheteurs à effet de
+  levier et un retour du prix ; une décote, l'inverse. Plus rapide que le funding (H-003),
+  qui n'est fixé que toutes les 8 heures.
+famille: carry
+instruments: [BTCUSDT, ETHUSDT]
+features: [basis_window1440]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

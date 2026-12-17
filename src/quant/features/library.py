@@ -131,3 +131,40 @@ def crowd(p: pd.DataFrame, days: int, oi_h: int) -> pd.DataFrame:
     oi = _logret(p["oi"], oi_h)
     oi_z = (oi - oi.rolling(w, min_periods=w // 3).mean()) / oi.rolling(w, min_periods=w // 3).std()
     return pd.DataFrame({"ls_z": ls_z, "oi_z": oi_z}, index=p.index)
+
+
+def _z(x: pd.Series, w: int) -> pd.Series:
+    m = x.rolling(w, min_periods=w // 3).mean()
+    s = x.rolling(w, min_periods=w // 3).std()
+    return (x - m) / s
+
+
+@feature("taker_flow", needs=("taker_ratio",), window=60, days=30)
+def taker_flow(p: pd.DataFrame, window: int, days: int) -> pd.DataFrame:
+    """Pression des ordres agresseurs : log du ratio achats/ventes taker moyenné sur
+    ``window`` minutes, en z-score sur ``days`` jours (positif = acheteurs agressifs)."""
+    x = np.log(p["taker_ratio"]).rolling(window, min_periods=window // 2).mean()
+    return pd.DataFrame({"z": _z(x, days * 1440)}, index=p.index)
+
+
+@feature("smart_gap", needs=("ls_top_positions", "ls_accounts"), days=30)
+def smart_gap(p: pd.DataFrame, days: int) -> pd.DataFrame:
+    """Écart gros comptes / foule : z-score (log) du ratio long/court en positions des
+    meilleurs traders moins celui du ratio en comptes de tous les traders. Positif = les
+    gros comptes sont plus acheteurs que la foule."""
+    w = days * 1440
+    top = _z(np.log(p["ls_top_positions"]), w)
+    crowd_z = _z(np.log(p["ls_accounts"]), w)
+    return pd.DataFrame({"gap": top - crowd_z}, index=p.index)
+
+
+@feature("oi_price", needs=("close", "oi"), h=240, days=30)
+def oi_price(p: pd.DataFrame, h: int, days: int) -> pd.DataFrame:
+    """Prix et intérêt ouvert : produit des z-scores de leurs variations sur ``h`` minutes.
+    Positif quand le mouvement est porté par de nouvelles positions (hausse + OI en hausse,
+    ou baisse + OI en baisse = fin de liquidation), négatif sinon (rachat de courts,
+    nouvelles ventes à découvert)."""
+    w = days * 1440
+    zr = _z(_logret(p["close"], h), w)
+    zo = _z(_logret(p["oi"], h), w)
+    return pd.DataFrame({"dir": zr * zo, "ret_z": zr, "oi_z": zo}, index=p.index)

@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.5), à valider par le chercheur.
+id: H-011
+titre: Prix et intérêt ouvert
+intuition: >
+  Un mouvement de prix porté par de nouvelles positions (prix et intérêt ouvert dans le
+  même sens) serait durable ; un mouvement fait de fermetures (hausse avec OI en baisse =
+  rachat de courts, baisse avec OI en baisse = liquidations) s'essoufflerait. Signal :
+  produit des z-scores des variations de prix et d'OI sur 4 heures.
+famille: positionnement
+instruments: [BTCUSDT, ETHUSDT]
+features: [oi_price_h240_days30]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon
