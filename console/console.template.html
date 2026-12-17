@@ -424,7 +424,8 @@ if (D.risk) {
  const tier = r.capital_tiers_eur.indexOf(r.capital_cap_eur) + 1;
  $('riskCard').innerHTML = `<div class="chead"><div><h2>Risque et capital</h2><p class="xs ter">Limites de config/risk.yaml</p></div><span class="bdg b-v">Papier</span></div>
  <div class="empty"><div style="display:flex;justify-content:space-between;align-items:baseline"><span class="xs sec">Capital engagé</span><b class="num" style="font-size:20px">0 € <span class="ter xs">/ ${nf(r.capital_cap_eur)} €</span></b></div><p class="xs ter">Palier ${tier} sur ${r.capital_tiers_eur.length} (${r.capital_tiers_eur.map(x => nf(x)).join(' → ')} €). Aucune position : le paper trading démarre à l’EPIC-7.</p></div>
- ${L.map(l => `<div class="lim"><div><span class="xs sec">${esc(l[0])}</span><span class="xs num"><b>${nf(l[1], 1)}</b> / ${nf(l[2], l[2] % 1 ? 1 : 0)}${l[3] === '%' ? ' %' : l[3]}</span></div><div class="track"><i style="width:${l[1] / l[2] * 100}%"></i></div></div>`).join('')}`;
+ ${L.map(l => `<div class="lim"><div><span class="xs sec">${esc(l[0])}</span><span class="xs num"><b>${nf(l[1], 1)}</b> / ${nf(l[2], l[2] % 1 ? 1 : 0)}${l[3] === '%' ? ' %' : l[3]}</span></div><div class="track"><i style="width:${l[1] / l[2] * 100}%"></i></div></div>`).join('')}
+ ${(D.risk_sim || []).map(x => `<p class="xs sec" style="margin-top:10px"><b>Simulation ${esc(x.hypothesis_id)}</b> (palier ${nf(x.capital_eur)} €, période de recherche) : ${nf(x.capital_eur)} € → <b>${nf(x.final_eur)} €</b> (sans couche de risque ${nf(x.final_sans_risque_eur)} €), perte max ${nf(x.perte_max * 100, 1)} %${x.evenements.map(e => ` ; ${e.event === 'retour_paper' ? 'retour en papier' : esc(e.event)} le ${esc(e.ts.slice(0, 10))}`).join('')}.</p>`).join('')}`;
 } else $('riskCard').hidden = true;
 
 /* ---------- hypothèses, coûts, activité ---------- */
