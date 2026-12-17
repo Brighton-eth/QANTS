@@ -960,3 +960,36 @@ def xs_replay_cmd(
     except FinalBlockLocked as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
+
+
+@xs_app.command("comptant")
+def xs_spot_cmd(
+    top: Annotated[int, typer.Option(help="Contrats entrés au moins une fois dans ce top")] = 30,
+    workers: Annotated[int, typer.Option(help="Téléchargements en parallèle")] = 8,
+) -> None:
+    """Barres 1 h du comptant des contrats du top N (jambe longue du carry, H-019)."""
+    from quant.data import xs_spot
+    from quant.lab.split import final_block_start
+    from quant.reports import xs_model
+
+    _, mask, _ = xs_model.load_panel(top, final_block_start())
+    done = xs_spot.ingest(list(mask.columns[mask.any()]), workers=workers, progress=typer.echo)
+    typer.echo(f"{len(done)} paires comptant")
+
+
+@xs_app.command("moteur")
+def xs_engine_cmd(
+    nom: Annotated[str, typer.Argument(help="tendance (H-018) ou carry (H-019)")],
+    essais_hors_registre: Annotated[
+        int, typer.Option(help="Essais comptés ailleurs ajoutés au N du DSR")
+    ] = 0,
+) -> None:
+    """Moteur complémentaire au panel, sur la partie recherche seulement."""
+    from quant.reports import xs_engines
+
+    runs = {"tendance": xs_engines.run_trend, "carry": xs_engines.run_carry}
+    if nom not in runs:
+        typer.echo("moteur inconnu : tendance ou carry", err=True)
+        raise typer.Exit(1)
+    runs[nom](n_trials_extra=essais_hors_registre, progress=typer.echo)
+    typer.echo(f"Rapport : {xs_engines.OUT}")

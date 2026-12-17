@@ -1,0 +1,104 @@
+{
+  "trial_id": "T-20261217-93dcfdad",
+  "hypothesis": "H-018",
+  "config": {
+    "hypothesis": "H-018",
+    "top": 12,
+    "lookbacks_h": [
+      24,
+      72,
+      168,
+      336
+    ],
+    "vol_window_h": 168,
+    "target_vol": 0.2,
+    "cap": 0.5,
+    "gross": 2.0,
+    "buffer": 0.01,
+    "rebalance_h": 8,
+    "execution": "marche (taker) + limite simulee",
+    "evaluation": "2022-02-01 -> debut bloc final"
+  },
+  "n_trials": 85,
+  "taker": {
+    "sharpe": 0.357,
+    "dsr": 0.036,
+    "ann_return": 0.1221,
+    "ann_vol": 0.3419,
+    "max_drawdown": 0.3978,
+    "skew_daily": 1.871,
+    "worst_month": -0.1435,
+    "best_month": 0.159,
+    "sharpe_by_year": {
+      "2022": 0.1,
+      "2023": 0.36,
+      "2024": 1.0,
+      "2025": 0.05
+    },
+    "gross_ann": 0.3111,
+    "funding_ann": -0.0042,
+    "cost_ann": 0.1851,
+    "turnover_daily": 0.78
+  },
+  "taker_depuis_2023": {
+    "sharpe": 0.444,
+    "dsr": 0.04,
+    "ann_return": 0.1486,
+    "ann_vol": 0.335,
+    "max_drawdown": 0.3689,
+    "skew_daily": 2.098,
+    "worst_month": -0.1032,
+    "best_month": 0.159,
+    "sharpe_by_year": {
+      "2023": 0.36,
+      "2024": 1.0,
+      "2025": 0.05
+    },
+    "gross_ann": 0.3335,
+    "funding_ann": 0.0043,
+    "cost_ann": 0.1894,
+    "turnover_daily": 0.798
+  },
+  "limite": {
+    "sharpe": 0.642,
+    "dsr": 0.105,
+    "ann_return": 0.2194,
+    "ann_vol": 0.342,
+    "max_drawdown": 0.3236,
+    "skew_daily": 1.868,
+    "worst_month": -0.1362,
+    "best_month": 0.1689,
+    "sharpe_by_year": {
+      "2022": 0.38,
+      "2023": 0.7,
+      "2024": 1.27,
+      "2025": 0.3
+    },
+    "gross_ann": 0.2826,
+    "funding_ann": -0.0042,
+    "cost_ann": 0.0592,
+    "turnover_daily": 0.78
+  },
+  "limite_depuis_2023": {
+    "sharpe": 0.732,
+    "dsr": 0.102,
+    "ann_return": 0.2452,
+    "ann_vol": 0.3351,
+    "max_drawdown": 0.3236,
+    "skew_daily": 2.094,
+    "worst_month": -0.0968,
+    "best_month": 0.1689,
+    "sharpe_by_year": {
+      "2023": 0.7,
+      "2024": 1.27,
+      "2025": 0.3
+    },
+    "gross_ann": 0.3013,
+    "funding_ann": 0.0043,
+    "cost_ann": 0.0605,
+    "turnover_daily": 0.798
+  },
+  "principal": "limite",
+  "exposition_nette_moyenne": -0.03,
+  "part_du_temps_long_btc": 0.414
+}

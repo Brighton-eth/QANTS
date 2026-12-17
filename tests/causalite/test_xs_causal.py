@@ -73,3 +73,23 @@ def test_asof_funding_never_uses_next_payment() -> None:
     )
     out = asof_funding(idx, {"A": f})["A"]
     assert (out.iloc[:8] == 0.1).all() and out.iloc[8] == 0.2
+
+
+@pytest.mark.parametrize("t", CUTS)
+def test_engine_signals_causal(t: int) -> None:
+    """H-018/H-019 : scores de tendance, volatilité, poids et état du carry."""
+    from quant.xs import engines
+
+    p = synthetic(n=50)
+    q = perturbed(p, t)
+    for src in (p, q):
+        src["fund_h"] = src["close"].pct_change(fill_method=None) * 1e-3
+    out = []
+    for src in (p, q):
+        m = _mask(src)
+        s = engines.trend_scores(src["close"], m)
+        w = engines.trend_weights(s, engines.realized_vol(src["close"]))
+        st = engines.carry_state(src["fund_h"], 2e-6, 1e-6)
+        out.append((s.iloc[: t + 1], w.iloc[: t + 1], st.iloc[: t + 1]))
+    for a, b in zip(out[0], out[1], strict=True):
+        pd.testing.assert_frame_equal(a, b)

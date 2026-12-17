@@ -1,0 +1,63 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from quant.xs import engines
+
+
+def _panel(n=800, k=3, seed=0):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2023-01-01", periods=n, freq="1h", tz="UTC")
+    r = rng.normal(0.0002, 0.01, (n, k))
+    close = pd.DataFrame(100 * np.exp(np.cumsum(r, axis=0)), index=idx, columns=list("ABC")[:k])
+    return close, pd.DataFrame(True, index=idx, columns=close.columns)
+
+
+def test_trend_scores_bounds_and_direction():
+    idx = pd.date_range("2023-01-01", periods=400, freq="1h", tz="UTC")
+    close = pd.DataFrame({"UP": np.linspace(1, 2, 400), "DN": np.linspace(2, 1, 400)}, index=idx)
+    s = engines.trend_scores(close, pd.DataFrame(True, index=idx, columns=close.columns))
+    assert s["UP"].iloc[-1] == 1.0 and s["DN"].iloc[-1] == -1.0
+    assert s.abs().max().max() <= 1.0
+
+
+def test_trend_scores_past_only():
+    close, mask = _panel()
+    base = engines.trend_scores(close, mask)
+    t = 500
+    fut = close.copy()
+    fut.iloc[t + 1 :] *= 3.0
+    pert = engines.trend_scores(fut, mask)
+    pd.testing.assert_frame_equal(base.iloc[: t + 1], pert.iloc[: t + 1])
+    v0, v1 = engines.realized_vol(close), engines.realized_vol(fut)
+    pd.testing.assert_frame_equal(v0.iloc[: t + 1], v1.iloc[: t + 1])
+
+
+def test_trend_weights_caps():
+    close, mask = _panel()
+    s = engines.trend_scores(close, mask)
+    w = engines.trend_weights(s, engines.realized_vol(close), target_vol=5.0, cap=0.4, gross=1.0)
+    assert w.abs().max().max() <= 0.4 + 1e-12
+    assert (w.abs().sum(axis=1) <= 1.0 + 1e-9).all()
+
+
+def test_carry_state_hysteresis():
+    idx = pd.date_range("2023-01-01", periods=6, freq="8h", tz="UTC")
+    f = pd.DataFrame({"A": [1, 3, 2, 1.5, 0.5, 3]}, index=idx) * 1e-5
+    st = engines.carry_state(f, enter=2.5e-5, exit=1e-5)
+    assert st["A"].tolist() == [False, True, True, True, False, True]
+    with pytest.raises(ValueError):
+        engines.carry_state(f, enter=1e-5, exit=2e-5)
+
+
+def test_carry_state_nan_exits():
+    idx = pd.date_range("2023-01-01", periods=3, freq="8h", tz="UTC")
+    f = pd.DataFrame({"A": [3e-5, np.nan, 3e-5]}, index=idx)
+    assert engines.carry_state(f, 2e-5, 1e-5)["A"].tolist() == [True, False, True]
+
+
+def test_carry_weights_budget_and_cap():
+    idx = pd.date_range("2023-01-01", periods=2, freq="8h", tz="UTC")
+    st = pd.DataFrame({"A": [True, True], "B": [False, True]}, index=idx)
+    w = engines.carry_weights(st, cap=0.6, budget=1.0)
+    assert w.loc[idx[0], "A"] == 0.6 and w.loc[idx[1]].tolist() == [0.5, 0.5]

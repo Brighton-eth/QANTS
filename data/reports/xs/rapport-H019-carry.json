@@ -1,0 +1,61 @@
+{
+  "trial_id": "T-20261217-7b342ac4",
+  "hypothesis": "H-019",
+  "config": {
+    "hypothesis": "H-019",
+    "top": 30,
+    "funding_window_h": 72,
+    "enter_per_h": 2e-05,
+    "exit_per_h": 1e-05,
+    "cap": 0.25,
+    "budget_spot": 1.0,
+    "rebalance_h": 8,
+    "execution": "deux jambes au marche (taker), comptant 10 pb + perp 5 pb + spread + glissement",
+    "evaluation": "2022-02-01 -> debut bloc final"
+  },
+  "n_trials": 86,
+  "taker": {
+    "sharpe": 2.38,
+    "dsr": 0.964,
+    "ann_return": 0.0232,
+    "ann_vol": 0.0098,
+    "max_drawdown": 0.0265,
+    "skew_daily": -1.863,
+    "worst_month": -0.007,
+    "best_month": 0.0393,
+    "sharpe_by_year": {
+      "2022": -0.55,
+      "2023": 2.24,
+      "2024": 4.18,
+      "2025": 0.77
+    },
+    "gross_ann": 0.0046,
+    "funding_ann": 0.0514,
+    "cost_ann": 0.0327,
+    "turnover_daily": 0.1
+  },
+  "taker_depuis_2023": {
+    "sharpe": 2.781,
+    "dsr": 0.967,
+    "ann_return": 0.0308,
+    "ann_vol": 0.0111,
+    "max_drawdown": 0.0265,
+    "skew_daily": -1.771,
+    "worst_month": -0.007,
+    "best_month": 0.0393,
+    "sharpe_by_year": {
+      "2023": 2.24,
+      "2024": 4.18,
+      "2025": 0.77
+    },
+    "gross_ann": 0.0055,
+    "funding_ann": 0.0668,
+    "cost_ann": 0.0414,
+    "turnover_daily": 0.126
+  },
+  "principal": "taker",
+  "positions_moyennes": 3.75,
+  "part_du_temps_investi": 0.32,
+  "contrats_avec_comptant": 251,
+  "base_ann": 0.0045
+}

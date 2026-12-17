@@ -1,0 +1,71 @@
+"""Moteurs complémentaires au panel (H-018 tendance, H-019 carry funding).
+
+Fonctions pures. Une valeur à t n'utilise que des barres et des règlements <= t (règle 1).
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+TREND_LOOKBACKS_H = (24, 72, 168, 336)
+HOURS_PER_YEAR = 24 * 365
+
+
+def trend_scores(
+    close: pd.DataFrame, mask: pd.DataFrame, lookbacks: tuple[int, ...] = TREND_LOOKBACKS_H
+) -> pd.DataFrame:
+    """Moyenne des signes des rendements passés sur plusieurs horizons : +1 hausse sur
+    tous les horizons, −1 baisse sur tous. NaN hors univers."""
+    lc = close.ffill().transform(np.log)
+    s = pd.DataFrame(0.0, index=close.index, columns=close.columns)
+    for h in lookbacks:
+        s = s + (lc - lc.shift(h)).transform(np.sign)
+    return (s / len(lookbacks)).where(mask & close.notna() & lc.shift(max(lookbacks)).notna())
+
+
+def realized_vol(close: pd.DataFrame, window_h: int = 168) -> pd.DataFrame:
+    """Volatilité annualisée des rendements horaires des ``window_h`` dernières heures."""
+    r = close.ffill().pct_change(fill_method=None)
+    return r.rolling(window_h, min_periods=window_h // 2).std() * float(np.sqrt(HOURS_PER_YEAR))
+
+
+def trend_weights(
+    scores: pd.DataFrame,
+    vol: pd.DataFrame,
+    target_vol: float = 0.20,
+    cap: float = 0.5,
+    gross: float = 2.0,
+) -> pd.DataFrame:
+    """Taille par volatilité : chaque actif vise ``target_vol / sqrt(n)`` de risque annuel,
+    multiplié par son score ; plafond par actif puis plafond de levier brut."""
+    n = scores.notna().sum(axis=1).clip(lower=1)
+    raw = scores * target_vol / vol.reindex_like(scores)
+    w = raw.div(np.sqrt(n), axis=0).clip(-cap, cap).fillna(0.0)
+    g = w.abs().sum(axis=1)
+    return w.mul((gross / g).clip(upper=1.0).fillna(0.0), axis=0)
+
+
+def carry_state(fund_h: pd.DataFrame, enter: float, exit: float) -> pd.DataFrame:
+    """Hystérésis : on entre quand le funding versé par heure dépasse ``enter``, on sort
+    quand il passe sous ``exit``. NaN (hors univers ou sans comptant) = sortie."""
+    if exit > enter:
+        raise ValueError("le seuil de sortie doit être <= au seuil d'entrée")
+    out = np.zeros(fund_h.shape, dtype=bool)
+    v = fund_h.to_numpy(dtype="float64")
+    prev = np.zeros(fund_h.shape[1], dtype=bool)
+    for i in range(len(v)):
+        row = v[i]
+        ok = ~np.isnan(row)
+        cur = ok & np.where(prev, row >= exit, row > enter)
+        out[i] = cur
+        prev = cur
+    return pd.DataFrame(out, index=fund_h.index, columns=fund_h.columns)
+
+
+def carry_weights(state: pd.DataFrame, cap: float = 0.25, budget: float = 1.0) -> pd.DataFrame:
+    """Poids de la jambe comptant (longue) ; la jambe perpétuelle est l'opposé. Budget
+    réparti également entre les positions ouvertes, plafonné à ``cap`` par contrat."""
+    k = state.sum(axis=1)
+    w = state.astype(float).div(k.where(k > 0), axis=0).mul(budget).clip(upper=cap)
+    return w.fillna(0.0)
