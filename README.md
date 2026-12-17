@@ -28,6 +28,7 @@ uv run quant costs show                    # coût aller-retour par venue (confi
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
 uv run quant lab ic H-002 --feature ret_z:h=240   # IC Spearman par horizon, régime et pli walk-forward (hors bloc final)
 uv run quant lab backtest H-002 --feature ret_z:h=60 --hold 60   # backtest net de coûts, walk-forward, inscrit au registre
+uv run quant lab backtest H-003 --feature funding:days=30 --colonne z --seuil 2 --hold 480 --cote long   # colonne de la feature, un seul côté
 uv run quant lab verdict H-002              # verdict (DSR, trades, Sharpe net) + pré-filtre IC ; page Labo de la console
 uv run quant lab folds BTCUSDT             # plis walk-forward purgés (purge + embargo)
 uv run quant lab final H-002 --feature ret_z:h=240 --confirm   # bloc final : UNE lecture par signal, journalisée

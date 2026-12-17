@@ -335,7 +335,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-5.1 H-001 saisonnalité horaire
 - [x] T-5.2 H-002 retour à la moyenne sur 4 h
-- [ ] T-5.3 H-003 funding extrême
+- [x] T-5.3 H-003 funding extrême
 - [ ] T-5.4 Hypothèses suivantes, une par fiche : lead-lag BTC→ETH, positionnement de la foule, annonces macro, momentum intraday
 
 **EPIC-6 · Modèle unique et risque (phase 3, semaines 15 à 18).** Terminé quand : Sharpe net hors échantillon supérieur à 1, perte maximale sous 15 %, au moins 300 trades.
