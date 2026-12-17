@@ -1,0 +1,29 @@
+# Registre des signaux (FR-COMB-01). Statut : promu (verdict valide), candidat (Sharpe net
+# hors échantillon > 0 et IC de même signe sur au moins 4 plis sur 5, décision du
+# 17/12/2026), retire. Une combinaison qui contient un candidat doit passer seule les
+# critères de sa fiche.
+signals:
+  - id: S-001
+    hypothesis_id: H-006
+    feature: crowd
+    column: ls_z
+    sign: -1
+    instruments: [BTCUSDT, ETHUSDT]
+    version: 1
+    statut: candidat
+    date: "2026-12-17"
+    trial_id: T-20261217-2f3f1ed3
+    sharpe_net: 1.50
+    dsr: 0.749
+  - id: S-002
+    hypothesis_id: H-004
+    feature: lead_ret:h=60
+    column: gap
+    sign: 1
+    instruments: [ETHUSDT]
+    version: 1
+    statut: candidat
+    date: "2026-12-17"
+    trial_id: T-20261217-ad0c4a37
+    sharpe_net: 0.50
+    dsr: 0.114

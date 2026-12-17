@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-6.1), à valider par le chercheur.
+id: H-008
+titre: Combinaison des signaux candidats
+intuition: >
+  Des signaux faibles et peu corrélés, combinés, donnent une prévision plus stable que
+  chacun seul. Les signaux du registre (research/signals.yaml) sont standardisés, puis
+  pondérés par une ridge réestimée sur chaque pli walk-forward ; la prévision combinée,
+  en z-score, déclenche une position quand elle sort de ±2.
+famille: combinaison
+instruments: [BTCUSDT, ETHUSDT]
+features: [S-001, S-002]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, venue: binance_um, alpha: 1.0}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

@@ -143,7 +143,9 @@ def _evaluate(
     threshold: float,
     hold: int,
     direction: Direction,
+    signals: dict[str, pd.Series] | None = None,
 ) -> dict[str, Any]:
+    """``signals`` : signaux déjà calculés par instrument (combinaison), sinon ``spec``."""
     from quant import settings
 
     size = 1.0 / len(panels)
@@ -154,7 +156,8 @@ def _evaluate(
     for sym, panel in panels.items():
         mk = market.load(sym, venue)
         bars = split.research_part(mk.bars)
-        sig = pick(spec.compute(panel), cfg.get("colonne")).reindex(bars.index)
+        raw = signals[sym] if signals is not None else pick(spec.compute(panel), cfg.get("colonne"))
+        sig = raw.reindex(bars.index)
         blocked = None
         if cfg["exclude_regime"]:
             probs = ic.latest_regimes(sym)
