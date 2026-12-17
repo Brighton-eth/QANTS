@@ -629,3 +629,65 @@ def config_check() -> None:
 
 if __name__ == "__main__":
     app()
+
+
+combine_app = typer.Typer(help="Combinaison des signaux (M7).", no_args_is_help=True)
+app.add_typer(combine_app, name="combine")
+
+
+@combine_app.command("signals")
+def combine_signals() -> None:
+    """Registre des signaux (research/signals.yaml) : statut et résultats."""
+    from quant.combine import registry
+
+    for s in registry.load().signals:
+        typer.echo(
+            f"{s.id}  {s.statut:<9} {s.hypothesis_id}  {s.feature}"
+            f"{':' + s.column if s.column else ''}  signe {s.sign:+d}  "
+            f"Sharpe {s.sharpe_net:.2f}  DSR {s.dsr:.3f}  {','.join(s.instruments)}"
+        )
+
+
+@combine_app.command("run")
+def combine_run(
+    hypothesis: Annotated[str, typer.Argument(help="fiche de combinaison, ex. H-008")],
+    seuil: Annotated[float | None, typer.Option(help="défaut : seuil_entree_z")] = None,
+    hold: Annotated[int | None, typer.Option(help="minutes ; défaut : horizon")] = None,
+    alpha: Annotated[float | None, typer.Option(help="pénalité ridge")] = None,
+    ordres: Annotated[str, typer.Option(help="marche ou limite")] = "limite",
+) -> None:
+    """Ridge walk-forward sur les signaux du registre, puis backtest net ; essai inscrit."""
+    from typing import cast
+
+    from quant.backtest.vectorized import BacktestRefused
+    from quant.combine import registry
+    from quant.combine import run as crun
+    from quant.lab import backtest, journal
+
+    try:
+        hyp = journal.require_testable(hypothesis)
+        par = hyp.parametres
+        h = hyp.etiquette.horizon_min
+        rep = crun.run(
+            hyp.id,
+            seuil if seuil is not None else float(par.get("seuil_entree_z", 2.0)),
+            hold if hold is not None else h,
+            h,
+            alpha if alpha is not None else float(par.get("alpha", 1.0)),
+            orders=cast(backtest.Orders, ordres),
+        )
+    except (journal.HypothesisRefused, BacktestRefused, registry.NotPromoted, KeyError) as e:
+        typer.echo(f"Refusé : {e}", err=True)
+        raise typer.Exit(1) from e
+    o = rep["oos"]
+    sig = ", ".join(f"{s['id']} ({s['statut']})" for s in rep["config"]["signaux"])
+    typer.echo(f"{hyp.id} · essai {rep['trial_id']} · signaux {sig}")
+    for sym, r in rep["instruments"].items():
+        typer.echo(
+            f"  {sym:<8} {r['trades']:>6} trades  brut/trade {r['brut_par_trade_pb']:+.2f} pb  "
+            f"coût A/R {r['cout_aller_retour_pb']:.1f} pb  net {r['net']:+.4f}"
+        )
+    typer.echo(
+        f"Hors échantillon : Sharpe net {o['sharpe_net']:+.2f}  DSR {o['dsr']:.3f}  "
+        f"trades {o['n_trades']}  perte max {o['perte_max']:.1%}  (N essais {o['n_essais']})"
+    )

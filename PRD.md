@@ -43,7 +43,7 @@ Deux utilisateurs humains et un utilisateur machine ; chaque cas d'usage corresp
 
 1. **UC-1 Mettre à jour les données.** Une commande télécharge les mois manquants, reconstruit les fichiers Parquet et relance le contrôle qualité.
 2. **UC-2 Tester une hypothèse.** Le chercheur décrit un signal dans le journal (fichier YAML), lance le test et obtient un rapport : IC par horizon, performance nette de coûts en walk-forward, Sharpe déflaté tenant compte de tous les essais passés.
-3. **UC-3 Promouvoir un signal.** Un signal qui passe les critères entre dans le registre des signaux et devient une entrée du modèle unique.
+3. **UC-3 Promouvoir un signal.** Un signal qui passe les critères entre dans le registre des signaux et devient une entrée du modèle unique. Un signal prometteur mais pas encore validé peut y entrer comme candidat (FR-COMB-01) ; c'est alors la combinaison qui doit passer les critères.
 4. **UC-4 Backtester le modèle combiné.** Simulation événementielle complète avec dimensionnement, limites de risque et coûts.
 5. **UC-5 Paper trading.** Le modèle tourne en continu sur les flux réels, sans argent, et compare chaque jour le réel au backtest.
 6. **UC-6 Trading réel par paliers.** Même code que UC-5, ordres réels, capital plafonné par palier, coupe-circuit automatique.
@@ -120,7 +120,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 
 | ID | Exigence | Critère d'acceptation |
 | --- | --- | --- |
-| FR-COMB-01 | Registre des signaux promus : version, fiche, résultats, date de promotion | Un signal non promu ne peut pas entrer dans la combinaison |
+| FR-COMB-01 | Registre des signaux promus et candidats : version, fiche, résultats, date | Un signal ni promu ni candidat ne peut pas entrer dans la combinaison. Candidat (décision du 17/12/2026) : Sharpe net hors échantillon > 0 et IC de même signe sur au moins 4 plis sur 5. Une combinaison qui contient un candidat doit passer seule les critères (DSR ≥ 0,95 avec N = tous les essais) |
 | FR-COMB-02 | Combinaison ridge, puis moyenne-variance avec shrinkage de Ledoit-Wolf | Poids réestimés en walk-forward, historique conservé |
 | FR-COMB-03 | Poids conditionnés au régime (mélange d'experts) | Option activable ; comparée à la version sans régime dans le rapport |
 | FR-COMB-04 | Contribution marginale de chaque signal (IC marginal hors échantillon) | Un signal à contribution négative est signalé |
@@ -340,7 +340,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-6 · Modèle unique et risque (phase 3, semaines 15 à 18).** Terminé quand : Sharpe net hors échantillon supérieur à 1, perte maximale sous 15 %, au moins 300 trades.
 
-- [ ] T-6.1 Registre des signaux et combinaison ridge puis shrinkage (FR-COMB-01, 02)
+- [x] T-6.1 Registre des signaux et combinaison ridge puis shrinkage (FR-COMB-01, 02)
 - [ ] T-6.2 Mélange d'experts par régime (FR-COMB-03)
 - [ ] T-6.3 Dimensionnement, limites, coupe-circuit en simulation (FR-RISK-01 à 04)
 - [ ] T-6.4 Ouverture unique du bloc final de test
