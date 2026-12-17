@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.6), à valider par le chercheur.
+id: H-013
+titre: Heures de la journée favorables
+intuition: >
+  Les crypto-actifs ont des flux réguliers selon l'heure (ouverture asiatique, européenne,
+  américaine, règlement du funding à 0 h, 8 h et 16 h UTC). Si une plage horaire a monté
+  régulièrement ces 60 derniers jours, elle continuerait. Signal : t-stat du rendement
+  moyen des 4 heures qui suivaient la même heure, sur 60 jours glissants.
+famille: saisonnalite
+instruments: [BTCUSDT, ETHUSDT]
+features: [hour_drift_days60_h240]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

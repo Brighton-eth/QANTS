@@ -171,6 +171,7 @@ def _evaluate(
     sym: str,
     panel: pd.DataFrame,
     with_folds: bool,
+    horizons: tuple[int, ...] = HORIZONS,
 ) -> dict[str, Any]:
     from quant.lab import walkforward
 
@@ -182,12 +183,12 @@ def _evaluate(
     if with_folds:
         fl = list(
             walkforward.folds(
-                pd.DatetimeIndex(panel.index), horizon=f"{max(HORIZONS)}min", embargo="1D"
+                pd.DatetimeIndex(panel.index), horizon=f"{max(horizons)}min", embargo="1D"
             )
         )
         masks = [f.test for f in fl]
         fold_info = [f.to_dict() for f in fl]
-    rep = report(feats, panel["close"], regime, test_masks=masks)
+    rep = report(feats, panel["close"], regime, horizons=horizons, test_masks=masks)
     if fold_info:
         rep["folds"] = fold_info
     rep["period"] = [str(panel.index[0]), str(panel.index[-1])]
@@ -204,8 +205,14 @@ def _write(hyp_id: str, name: str, out: dict[str, Any]) -> None:
     (dest / name).write_text(json.dumps(out, indent=1, ensure_ascii=False))
 
 
-def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) -> dict[str, Any]:
-    """IC d'une hypothèse sur la partie recherche ; essai inscrit au registre, rapport JSON."""
+def run(
+    hypothesis_id: str,
+    specs: list[str],
+    symbols: list[str] | None = None,
+    horizons: tuple[int, ...] = HORIZONS,
+) -> dict[str, Any]:
+    """IC d'une hypothèse sur la partie recherche ; essai inscrit au registre, rapport JSON.
+    ``horizons`` en minutes (défaut 1 à 240 ; signaux lents : jusqu'à 1440)."""
     from quant.data.panel import build_panel, fingerprint
     from quant.lab import journal, split, trials, verdict
 
@@ -223,11 +230,11 @@ def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) 
         panel = split.research_part(build_panel(sym))
         tid = trials.start(
             hyp.id,
-            {"kind": "ic", "symbol": sym, "features": out["features"], "horizons": HORIZONS},
+            {"kind": "ic", "symbol": sym, "features": out["features"], "horizons": horizons},
             fingerprint(panel),
         )
         try:
-            rep = _evaluate(hyp.id, fs, sym, panel, with_folds=True)
+            rep = _evaluate(hyp.id, fs, sym, panel, with_folds=True, horizons=horizons)
         except Exception:
             trials.finish(tid, "failed")
             raise

@@ -318,12 +318,16 @@ def lab_ic(
     symbol: Annotated[
         list[str] | None, typer.Option(help="défaut : instruments de la fiche")
     ] = None,
+    horizons: Annotated[
+        str | None, typer.Option(help="minutes séparées par des virgules, ex. 240,480,1440")
+    ] = None,
 ) -> None:
     """IC de Spearman par horizon (1 à 240 min) et par régime, hors bloc final (FR-LAB-04)."""
     from quant.lab import ic, journal
 
+    hs = tuple(int(h) for h in horizons.split(",")) if horizons else ic.HORIZONS
     try:
-        rep = ic.run(hypothesis, feature, symbol)
+        rep = ic.run(hypothesis, feature, symbol, hs)
     except journal.HypothesisRefused as e:
         typer.echo(f"Refusé : {e}", err=True)
         raise typer.Exit(1) from e
@@ -332,7 +336,7 @@ def lab_ic(
         typer.echo(f"\n{sym}  essai {r['trial_id']}")
         for col, entry in r["features"].items():
             cells = "  ".join(
-                f"{x['h']:>3}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
+                f"{x['h']:>4}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
                 for x in entry["all"]
             )
             typer.echo(f"  {col:<32} {cells}")
@@ -375,7 +379,7 @@ def lab_final(
         typer.echo(f"\n{sym}  {r['period'][0][:10]} -> {r['period'][1][:10]}")
         for col, entry in r["features"].items():
             cells = "  ".join(
-                f"{x['h']:>3}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
+                f"{x['h']:>4}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
                 for x in entry["all"]
             )
             typer.echo(f"  {col:<32} {cells}")
