@@ -695,3 +695,30 @@ def combine_run(
         f"Hors échantillon : Sharpe net {o['sharpe_net']:+.2f}  DSR {o['dsr']:.3f}  "
         f"trades {o['n_trades']}  perte max {o['perte_max']:.1%}  (N essais {o['n_essais']})"
     )
+
+
+risk_app = typer.Typer(
+    help="Couche de risque (M8) : dimensionnement, limites.", no_args_is_help=True
+)
+app.add_typer(risk_app, name="risk")
+
+
+@risk_app.command("simulate")
+def risk_simulate(
+    hypothesis: Annotated[str, typer.Argument(help="fiche backtestée, ex. H-006")],
+) -> None:
+    """Applique ciblage de volatilité et paliers de perte au backtest -> data/reports/risk/."""
+    from quant.risk import simulate
+
+    out = simulate.run(hypothesis)
+    typer.echo(
+        f"{hypothesis} : capital {out['capital_eur']:.0f} € -> {out['final_eur']:.2f} € "
+        f"(sans couche de risque {out['final_sans_risque_eur']:.2f} €)"
+    )
+    typer.echo(
+        f"  perte max {out['perte_max']:.1%} (sans : {out['perte_max_sans_risque']:.1%}) ; "
+        f"exposition moyenne {out['exposition_moyenne']:.2f} ; "
+        f"jours à la limite journalière {out['jours_limite_journaliere']}"
+    )
+    for e in out["evenements"]:
+        typer.echo(f"  {e['ts'][:10]}  {e['event']}  {e.get('drawdown', '')}")

@@ -342,7 +342,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-6.1 Registre des signaux et combinaison ridge puis shrinkage (FR-COMB-01, 02)
 - [ ] T-6.2 Mélange d'experts par régime (FR-COMB-03)
-- [ ] T-6.3 Dimensionnement, limites, coupe-circuit en simulation (FR-RISK-01 à 04)
+- [x] T-6.3 Dimensionnement, limites, coupe-circuit en simulation (FR-RISK-01 à 04)
 - [ ] T-6.4 Ouverture unique du bloc final de test
 
 **EPIC-7 · Paper trading (phase 4, semaines 19 à 24).** Terminé quand : performance réelle au moins égale à 50 % du backtest sur 6 semaines, aucun incident d'exécution inexpliqué.
