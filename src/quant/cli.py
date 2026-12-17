@@ -283,6 +283,33 @@ def lab_trials() -> None:
         typer.echo(cur.groupby(["hypothesis_id", "status"]).size().to_string())
 
 
+@lab_app.command("ic")
+def lab_ic(
+    hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")],
+    feature: Annotated[list[str], typer.Option(help="ex. ret_z:h=240 (répétable)")],
+    symbol: Annotated[
+        list[str] | None, typer.Option(help="défaut : instruments de la fiche")
+    ] = None,
+) -> None:
+    """IC de Spearman par horizon (1 à 240 min) et par régime, hors bloc final (FR-LAB-04)."""
+    from quant.lab import ic, journal
+
+    try:
+        rep = ic.run(hypothesis, feature, symbol)
+    except journal.HypothesisRefused as e:
+        typer.echo(f"Refusé : {e}", err=True)
+        raise typer.Exit(1) from e
+    typer.echo(f"Partie recherche jusqu'au {rep['research_end'][:10]} (bloc final exclu)")
+    for sym, r in rep["instruments"].items():
+        typer.echo(f"\n{sym}  essai {r['trial_id']}")
+        for col, entry in r["features"].items():
+            cells = "  ".join(
+                f"{x['h']:>3}m {x['ic']:+.4f} (t {x['t']:+.1f})" if x["ic"] is not None else "—"
+                for x in entry["all"]
+            )
+            typer.echo(f"  {col:<32} {cells}")
+
+
 features_app = typer.Typer(help="Features causales (M3).", no_args_is_help=True)
 app.add_typer(features_app, name="features")
 
