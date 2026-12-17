@@ -36,5 +36,6 @@
  "ic_prefiltre_passe": false,
  "ic": null,
  "ic_final": null,
+ "backtest_rapport": null,
  "n_essais": 0
 }

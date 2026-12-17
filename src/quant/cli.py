@@ -353,6 +353,60 @@ def lab_final(
             typer.echo(f"  {col:<32} {cells}")
 
 
+@lab_app.command("backtest")
+def lab_backtest(
+    hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")],
+    feature: Annotated[str, typer.Option(help="signal, ex. ret_z:h=60")],
+    seuil: Annotated[float | None, typer.Option(help="défaut : seuil_entree_z de la fiche")] = None,
+    hold: Annotated[int | None, typer.Option(help="minutes ; défaut : horizon de la fiche")] = None,
+    direction: Annotated[str, typer.Option(help="reversion ou tendance")] = "reversion",
+    venue: Annotated[
+        str | None, typer.Option(help="ex. binance_um (défaut : fiche, sinon spot)")
+    ] = None,
+    symbol: Annotated[
+        list[str] | None, typer.Option(help="défaut : instruments de la fiche")
+    ] = None,
+) -> None:
+    """Backtest net de coûts, walk-forward hors bloc final ; essai inscrit, verdict à jour."""
+    from typing import cast
+
+    from quant.backtest.vectorized import BacktestRefused
+    from quant.lab import backtest, journal
+
+    if direction not in ("reversion", "tendance"):
+        typer.echo("direction : reversion ou tendance", err=True)
+        raise typer.Exit(1)
+    try:
+        hyp = journal.require_testable(hypothesis)
+        thr = seuil if seuil is not None else float(hyp.parametres.get("seuil_entree_z", 2.0))
+        h = hold if hold is not None else hyp.etiquette.horizon_min
+        excl = hyp.parametres.get("exclure_regime")
+        rep = backtest.run(
+            hyp.id,
+            feature,
+            thr,
+            h,
+            cast(backtest.Direction, direction),
+            venue,
+            symbol,
+            str(excl) if excl else None,
+        )
+    except (journal.HypothesisRefused, BacktestRefused, FileNotFoundError) as e:
+        typer.echo(f"Refusé : {e}", err=True)
+        raise typer.Exit(1) from e
+    o = rep["oos"]
+    typer.echo(f"{hyp.id} · essai {rep['trial_id']} · venue {rep['config']['venue']}")
+    for sym, r in rep["instruments"].items():
+        typer.echo(
+            f"  {sym:<8} {r['trades']:>6} trades  brut/trade {r['brut_par_trade_pb']:+.2f} pb  "
+            f"coût A/R {r['cout_aller_retour_pb']:.1f} pb  net {r['net']:+.4f}"
+        )
+    typer.echo(
+        f"Hors échantillon : Sharpe net {o['sharpe_net']:+.2f}  DSR {o['dsr']:.3f}  "
+        f"trades {o['n_trades']}  perte max {o['perte_max']:.1%}  (N essais {o['n_essais']})"
+    )
+
+
 @lab_app.command("verdict")
 def lab_verdict(hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")]) -> None:
     """Verdict (critères de passage, pré-filtre IC) -> data/reports/lab/<H>/verdict.json."""
