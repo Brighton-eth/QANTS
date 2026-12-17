@@ -23,3 +23,17 @@ def test_months_read_in_order_only() -> None:
 def test_unlock_requires_confirm() -> None:
     with pytest.raises(FinalBlockLocked):
         xs_final.run_month(xs_final.months()[0], confirm=False)
+
+
+def test_variant_judged_only_from_its_first_month() -> None:
+    first = xs_final.VARIANTS["funding"]["premier_mois"]
+    ms = xs_final.months(first)
+    assert ms[0] == first and "2026-02" not in ms
+    xs_final.check_order(first, set(), first)
+    with pytest.raises(FinalBlockLocked):
+        xs_final.check_order("2026-02", set(), first)  # mois déjà vu : jamais un mois de jugement
+
+
+def test_unknown_variant_refused() -> None:
+    with pytest.raises(ValueError):
+        xs_final.design("inconnue")

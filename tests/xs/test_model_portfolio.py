@@ -150,3 +150,30 @@ def test_buffer_skips_small_changes() -> None:
     t = pd.DataFrame({"A": [0.10, 0.105, 0.20], "B": [-0.10, -0.08, -0.20]})
     b = apply_buffer(t, 0.01)
     assert b["A"].tolist() == [0.10, 0.10, 0.20] and b["B"].tolist() == [-0.10, -0.08, -0.20]
+
+
+def test_no_short_where_blocked() -> None:
+    from quant.reports.xs_model import no_short_where
+
+    idx = pd.date_range("2024-01-01", periods=2, freq="8h", tz="UTC")
+    s = pd.DataFrame({"A": [-1.0, -1.0], "B": [0.0, 0.0], "C": [1.0, 1.0]}, idx)
+    blocked = pd.DataFrame({"A": [True, False], "B": [True, True], "C": [True, True]}, idx)
+    out = no_short_where(s, blocked)
+    assert out.loc[idx[0], "A"] == 0.0  # ramené à la médiane : pas de court
+    assert out.loc[idx[1], "A"] == -1.0  # non bloqué : inchangé
+    assert out.loc[idx[0], "C"] == 1.0  # les longs ne sont jamais touchés
+
+
+def test_funding_paid_per_hour_is_past_only() -> None:
+    import pytest
+
+    from quant.reports.xs_model import funding_paid_per_hour
+
+    idx = pd.date_range("2024-01-01", periods=200, freq="1h", tz="UTC")
+    fe = pd.DataFrame({"A": 0.0}, idx)
+    fe.iloc[::8, 0] = -0.001  # règlement toutes les 8 h
+    base = funding_paid_per_hour(fe)
+    fut = fe.copy()
+    fut.iloc[150:, 0] = -0.5
+    pd.testing.assert_frame_equal(base.iloc[:150], funding_paid_per_hour(fut).iloc[:150])
+    assert base.iloc[100, 0] == pytest.approx(-0.001 * 9 / 72)

@@ -821,6 +821,9 @@ def xs_model_cmd(
     horizons: Annotated[str, typer.Option(help="Horizons en heures")] = "8,24",
     tampon: Annotated[float, typer.Option(help="Zone morte des poids (fraction du capital)")] = 0.0,
     etiquette: Annotated[str, typer.Option(help="Suffixe des fichiers du rapport")] = "",
+    plancher_funding: Annotated[
+        float | None, typer.Option(help="Pas de court si funding versé 72 h < plancher (par h)")
+    ] = None,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -832,6 +835,7 @@ def xs_model_cmd(
         horizons=tuple(int(h) for h in horizons.split(",")),
         buffer=tampon,
         tag=etiquette,
+        funding_floor=plancher_funding,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
@@ -843,13 +847,14 @@ def xs_final_cmd(
     confirm: Annotated[
         bool, typer.Option("--confirm", help="Lecture demandée par l'utilisateur")
     ] = False,
+    variante: Annotated[str | None, typer.Option(help="Variante inscrite (ex. funding)")] = None,
 ) -> None:
     """Lit UN mois du bloc final (dans l'ordre, une seule fois), modèle panel H-017."""
     from quant.lab.final import FinalBlockLocked
     from quant.reports import xs_final
 
     try:
-        xs_final.run_month(mois, confirm=confirm, progress=typer.echo)
+        xs_final.run_month(mois, confirm=confirm, variant=variante, progress=typer.echo)
     except FinalBlockLocked as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
@@ -923,3 +928,19 @@ def xs_paper_cmd(
     typer.echo(f"Modèle entraîné jusqu'au {meta['trained_until']} ; journal data/paper/xs-*.jsonl")
     xs_paper.run(p, hours=heures)
     typer.echo(f"Arrêt : {len(p.events)} événements ({p.router.kill.reason or 'fin de durée'})")
+
+
+@xs_app.command("rejouer")
+def xs_replay_cmd(
+    mois: Annotated[str, typer.Option(help="Mois DÉJÀ lu, ex. 2026-02")],
+    variante: Annotated[str, typer.Option(help="Variante inscrite (ex. funding)")],
+) -> None:
+    """Diagnostic : rejoue une variante sur un mois déjà lu (hors score du bloc final)."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_final
+
+    try:
+        xs_final.replay_month(mois, variante, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e

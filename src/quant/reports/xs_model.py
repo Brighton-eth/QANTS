@@ -113,12 +113,40 @@ def build_dataset(
     return Dataset(p, mask, fund, feats, X[keep], times, fe)
 
 
+FUNDING_WINDOW_H = 72
+
+
+def funding_paid_per_hour(fe: pd.DataFrame, window_h: int = FUNDING_WINDOW_H) -> pd.DataFrame:
+    """Funding effectivement versé par heure sur ``window_h`` heures (somme des règlements <= t),
+    quel que soit l'intervalle du contrat (8 h, 4 h ou 1 h). Négatif : les courts paient."""
+    return fe.rolling(window_h, min_periods=24).sum() / window_h
+
+
+def no_short_where(scores: pd.DataFrame, blocked: pd.DataFrame) -> pd.DataFrame:
+    """Scores sous la médiane ramenés à la médiane là où ``blocked`` : rang neutre, pas de court."""
+    med = scores.median(axis=1)
+    low = scores.lt(med, axis=0) & blocked.reindex_like(scores).fillna(False).astype(bool)
+    return scores.mask(low, pd.DataFrame({c: med for c in scores.columns}, index=scores.index))
+
+
 def target_and_weights(
-    d: Dataset, pred: pd.Series, h: int, rebalance_h: int, gross: float, cap: float, buffer: float
+    d: Dataset,
+    pred: pd.Series,
+    h: int,
+    rebalance_h: int,
+    gross: float,
+    cap: float,
+    buffer: float,
+    funding_floor: float | None = None,
 ) -> pd.DataFrame:
-    """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon)."""
+    """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon).
+    ``funding_floor`` (par heure) : aucun court sur un contrat dont le funding versé sur 72 h
+    est inférieur au plancher (variante du 17/12/2026)."""
     scores = portfolio.smooth(pred.unstack("symbol"), max(1, h // rebalance_h))
     at = pd.DatetimeIndex(scores.index)
+    if funding_floor is not None:
+        paid = funding_paid_per_hour(d.fe).reindex(index=at, columns=scores.columns)
+        scores = no_short_where(scores, paid < funding_floor)
     target = portfolio.weights(
         scores,
         gross,
@@ -150,6 +178,7 @@ def run(
     cap: float = 0.10,
     buffer: float = 0.0,
     tag: str = "",
+    funding_floor: float | None = None,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
@@ -194,13 +223,16 @@ def run(
                 "first_test": first_test,
                 "features": sorted(feats),
                 "buffer": buffer,
+                **({"funding_floor_h": funding_floor} if funding_floor is not None else {}),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
             tid = trials.start(HYPOTHESIS, cfg, data_hash)
             try:
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
-                target = target_and_weights(ds, pred, h, rebalance_h, gross, cap, buffer)
+                target = target_and_weights(
+                    ds, pred, h, rebalance_h, gross, cap, buffer, funding_floor
+                )
                 n_trials = trials.n_trials() + n_trials_extra
                 res: dict[str, Any] = {
                     "trial_id": tid,
