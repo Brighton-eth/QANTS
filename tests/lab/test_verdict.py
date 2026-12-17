@@ -47,6 +47,11 @@ def test_latest_backtest_reads_registry(lab: Path) -> None:
     bt = verdict.latest_backtest("H-002")
     assert bt is not None and bt["trial_id"] == t2
     assert verdict.build("H-002")["verdict"] == "rejete"
+    t3 = trials.start("H-002", {"kind": "backtest"}, "x")
+    trials.finish(t3, "done", sharpe_net=0.1, dsr=0.1, n_trades=320)
+    assert verdict.latest_backtest("H-002")["trial_id"] == t3  # type: ignore[index]
+    assert verdict.latest_backtest("H-002", t2)["trial_id"] == t2  # type: ignore[index]
+    assert verdict.latest_backtest("H-002", "inconnu")["trial_id"] == t3  # type: ignore[index]
 
 
 def _ic_report(

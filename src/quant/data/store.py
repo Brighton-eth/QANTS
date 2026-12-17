@@ -2,6 +2,7 @@
 
 Barres 1 min : data/bars/venue=<venue>/instrument=<SYMBOL>/month=YYYY-MM/data.parquet
 Funding     : data/funding/instrument=<SYMBOL>/data.parquet
+Metrics     : data/metrics/instrument=<SYMBOL>/data.parquet (positionnement 5 min)
 Horodatages UTC, début de barre. Tout accès aux données passe par ce module.
 
 Écriture idempotente : un mois n'est réécrit que si son contenu change, donc relancer
@@ -41,6 +42,10 @@ def funding_path(symbol: str, root: Path | None = None) -> Path:
     return _root("funding", root) / f"instrument={symbol}" / "data.parquet"
 
 
+def metrics_path(symbol: str, root: Path | None = None) -> Path:
+    return _root("metrics", root) / f"instrument={symbol}" / "data.parquet"
+
+
 def months_present(symbol: str, venue: str = "binance_spot", root: Path | None = None) -> list[str]:
     d = instrument_dir(symbol, venue, root)
     if not d.exists():
@@ -54,6 +59,10 @@ def has_bars(symbol: str, venue: str = "binance_spot", root: Path | None = None)
 
 def has_funding(symbol: str, root: Path | None = None) -> bool:
     return funding_path(symbol, root).exists()
+
+
+def has_metrics(symbol: str, root: Path | None = None) -> bool:
+    return metrics_path(symbol, root).exists()
 
 
 def _same(path: Path, df: pd.DataFrame) -> bool:
@@ -160,6 +169,14 @@ def read_bars(
     finally:
         con.close()
     return _utc(df)
+
+
+def write_metrics(symbol: str, df: pd.DataFrame, root: Path | None = None) -> bool:
+    return _write(metrics_path(symbol, root), df.sort_values("ts").reset_index(drop=True))
+
+
+def read_metrics(symbol: str, root: Path | None = None) -> pd.DataFrame:
+    return _utc(pd.read_parquet(metrics_path(symbol, root)))
 
 
 def read_funding(symbol: str, root: Path | None = None) -> pd.DataFrame:

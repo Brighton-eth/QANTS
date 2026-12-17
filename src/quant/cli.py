@@ -60,6 +60,34 @@ def data_binance(
             typer.echo(f"{inst.symbol} : {len(f):,} taux de funding")
 
 
+@data_app.command("metrics")
+def data_metrics(
+    symbol: Annotated[list[str] | None, typer.Option(help="Limiter à ces symboles")] = None,
+    start: Annotated[str | None, typer.Option(help="Premier mois YYYY-MM")] = None,
+    end: Annotated[str | None, typer.Option(help="Dernier mois YYYY-MM")] = None,
+) -> None:
+    """Positionnement des perpétuels toutes les 5 min (intérêt ouvert, ratios long/court)."""
+    import pandas as pd
+
+    from quant.data import binance, store
+
+    cfg = settings.instruments()
+    period = settings.Period(start=start or cfg.period.start, end=end or cfg.period.end)
+    months = period.months()
+    first = pd.Timestamp(f"{months[0]}-01")
+    last = pd.Timestamp(f"{months[-1]}-01") + pd.offsets.MonthEnd(0)
+    days = [d.strftime("%Y-%m-%d") for d in pd.date_range(first, last, freq="D")]
+    for inst in cfg.of_kind("crypto"):
+        if (symbol and inst.symbol not in symbol) or not inst.perp:
+            continue
+        df, missing = binance.metrics_archive(inst.symbol, days)
+        store.write_metrics(inst.symbol, df)
+        typer.echo(
+            f"{inst.symbol} : {len(df):,} instantanés 5 min ; jours manquants : {len(missing)}"
+            + (f" (premier {missing[0]})" if missing else "")
+        )
+
+
 @data_app.command("update")
 def data_update(
     source: Annotated[str, typer.Option(help="archive (journalières) ou api")] = "archive",

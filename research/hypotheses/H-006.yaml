@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.4), à valider par le chercheur.
+id: H-006
+titre: Positionnement de la foule
+intuition: >
+  Quand la part de comptes longs sur les perpétuels Binance est anormalement élevée
+  (ratio comptes longs/courts en z-score sur 30 jours), la foule est déséquilibrée : le
+  prix tendrait à aller contre elle (liquidations, manque d'acheteurs restants). Une forte
+  hausse de l'intérêt ouvert renforcerait l'effet.
+famille: positionnement
+instruments: [BTCUSDT, ETHUSDT]
+features: [crowd_days30]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 480}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon
