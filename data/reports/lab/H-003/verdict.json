@@ -1,0 +1,41 @@
+{
+ "id": "H-003",
+ "fiche": {
+  "titre": "Funding extrême des perpétuels",
+  "intuition": "Le funding est positif 85 % du temps (6,6 % par an en moyenne). Un funding très élevé signale une foule massivement longue et à fort levier ; la position inverse sur le perpétuel encaisse le funding et profiterait des liquidations qui suivent.\n",
+  "famille": "funding_basis",
+  "instruments": [
+   "BTCUSDT",
+   "ETHUSDT"
+  ],
+  "statut": "brouillon",
+  "horizon_min": 480
+ },
+ "verdict": "en_attente",
+ "criteres": [
+  {
+   "name": "Sharpe déflaté hors échantillon",
+   "seuil": 0.95,
+   "valeur": null,
+   "ok": null
+  },
+  {
+   "name": "Nombre de trades",
+   "seuil": 300.0,
+   "valeur": null,
+   "ok": null
+  },
+  {
+   "name": "Sharpe net de coûts",
+   "seuil": 1.0,
+   "valeur": null,
+   "ok": null
+  }
+ ],
+ "backtest": null,
+ "ic_prefiltre": [],
+ "ic_prefiltre_passe": false,
+ "ic": null,
+ "ic_final": null,
+ "n_essais": 0
+}

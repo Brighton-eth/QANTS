@@ -209,6 +209,17 @@ def hypotheses(folder: Path | None = None) -> list[dict[str, Any]]:
     return out
 
 
+def lab_pages(folder: Path | None = None) -> dict[str, Any]:
+    """Page par hypothèse (FR-UI-03) : verdict.json régénéré pour chaque fiche valide."""
+    from quant.lab import journal, verdict
+
+    out: dict[str, Any] = {}
+    for hid, h in journal.load_all(folder).items():
+        if not isinstance(h, str):
+            out[hid] = verdict.build(hid)
+    return out
+
+
 def trials_summary(path: Path | None = None) -> dict[str, Any]:
     """Registre des essais (FR-LAB-02) : N total pour le Sharpe déflaté, meilleurs résultats."""
     from quant.lab import trials
@@ -281,6 +292,7 @@ def build() -> Path:
         data["progress"] = progress(parse_plan(prd.read_text()), git_merges(settings.ROOT))
         data["progress"]["repo"] = repo_url(_git(settings.ROOT, "remote", "get-url", "origin"))
     data["hypotheses"] = hypotheses()
+    data["lab"] = lab_pages()
     data["risk"] = risk_limits(settings.load_risk())
     data["trials"] = trials_summary()
     data["costs"] = costs_summary(settings.load_costs())

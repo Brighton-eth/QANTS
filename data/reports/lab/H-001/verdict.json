@@ -1,0 +1,40 @@
+{
+ "id": "H-001",
+ "fiche": {
+  "titre": "Saisonnalité horaire de la volatilité BTC",
+  "intuition": "La volatilité 1 min culmine vers 14 h UTC (ouverture américaine) et creuse vers 5 h UTC ; un retour à la moyenne intraday est plus rentable dans les heures calmes.\n",
+  "famille": "saisonnalite",
+  "instruments": [
+   "BTCUSDT"
+  ],
+  "statut": "brouillon",
+  "horizon_min": 60
+ },
+ "verdict": "en_attente",
+ "criteres": [
+  {
+   "name": "Sharpe déflaté hors échantillon",
+   "seuil": 0.95,
+   "valeur": null,
+   "ok": null
+  },
+  {
+   "name": "Nombre de trades",
+   "seuil": 300.0,
+   "valeur": null,
+   "ok": null
+  },
+  {
+   "name": "Sharpe net de coûts",
+   "seuil": 1.0,
+   "valeur": null,
+   "ok": null
+  }
+ ],
+ "backtest": null,
+ "ic_prefiltre": [],
+ "ic_prefiltre_passe": false,
+ "ic": null,
+ "ic_final": null,
+ "n_essais": 0
+}
