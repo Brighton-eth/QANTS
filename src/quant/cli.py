@@ -353,6 +353,26 @@ def lab_final(
             typer.echo(f"  {col:<32} {cells}")
 
 
+@lab_app.command("verdict")
+def lab_verdict(hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")]) -> None:
+    """Verdict (critères de passage, pré-filtre IC) -> data/reports/lab/<H>/verdict.json."""
+    from quant.lab import journal, verdict
+
+    try:
+        v = verdict.build(hypothesis)
+    except journal.HypothesisRefused as e:
+        typer.echo(f"Refusé : {e}", err=True)
+        raise typer.Exit(1) from e
+    labels = {"valide": "VALIDÉE", "rejete": "REJETÉE", "en_attente": "EN ATTENTE DE BACKTEST"}
+    typer.echo(f"{v['id']} · {v['fiche']['titre']} : {labels[v['verdict']]}")
+    for c in v["criteres"]:
+        mark = {True: "ok", False: "échec", None: "à mesurer"}[c["ok"]]
+        val = "—" if c["valeur"] is None else f"{c['valeur']:.3f}"
+        typer.echo(f"  {c['name']:<34} {val:>8}  seuil {c['seuil']:<6} {mark}")
+    ok = [f"{x['feature']}@{x['h']}m" for x in v["ic_prefiltre"] if x["passe"]]
+    typer.echo(f"  Pré-filtre IC (indicatif) : {', '.join(ok) if ok else 'aucun'}")
+
+
 @lab_app.command("folds")
 def lab_folds(
     symbol: Annotated[str, typer.Argument(help="ex. BTCUSDT")],

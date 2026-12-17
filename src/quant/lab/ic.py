@@ -207,7 +207,7 @@ def _write(hyp_id: str, name: str, out: dict[str, Any]) -> None:
 def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) -> dict[str, Any]:
     """IC d'une hypothèse sur la partie recherche ; essai inscrit au registre, rapport JSON."""
     from quant.data.panel import build_panel, fingerprint
-    from quant.lab import journal, split, trials
+    from quant.lab import journal, split, trials, verdict
 
     hyp = journal.require_testable(hypothesis_id)
     fs = [parse_spec(s) for s in specs]
@@ -234,6 +234,7 @@ def run(hypothesis_id: str, specs: list[str], symbols: list[str] | None = None) 
         trials.finish(tid, "done")
         out["instruments"][sym] = {**rep, "trial_id": tid}
     _write(hyp.id, "ic.json", out)
+    verdict.build(hyp.id)
     return out
 
 
@@ -242,7 +243,7 @@ def run_final(
 ) -> dict[str, Any]:
     """IC sur le bloc final : une seule lecture par signal, inscrite avant lecture."""
     from quant.data.panel import build_panel
-    from quant.lab import final, journal, split, trials
+    from quant.lab import final, journal, split, trials, verdict
 
     hyp = journal.require_testable(hypothesis_id)
     fs = [parse_spec(s) for s in specs]
@@ -267,4 +268,5 @@ def run_final(
         raise
     trials.finish(tid, "done")
     _write(hyp.id, "ic_final.json", out)
+    verdict.build(hyp.id)
     return out

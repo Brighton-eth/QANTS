@@ -84,6 +84,8 @@ svg.ch text{font:11px Poppins,system-ui,sans-serif;fill:var(--txt3)}
 
 /* tableaux */
 table{width:100%;border-collapse:collapse}
+.heat td.c{text-align:right;font-variant-numeric:tabular-nums;border-radius:6px}.heat td.c small{display:block;color:var(--txt3);font-size:10px}.heat td.ns{opacity:.45}
+.crit{display:grid;grid-template-columns:22px 1fr auto auto;gap:8px 12px;align-items:center}.crit .ok{color:var(--up)}.crit .ko{color:var(--dn)}.crit .na{color:var(--txt3)}
 th{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--txt3);text-align:left;padding:0 8px 8px}
 td{padding:9px 8px;border-top:1px solid var(--bord);vertical-align:middle}
 td.r,th.r{text-align:right}
@@ -149,6 +151,7 @@ li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}l
   <nav class="menu" aria-label="Écrans">
    <a href="#tableau" data-v="tableau"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Tableau</a>
    <a href="#signaux" data-v="signaux"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>Signaux</a>
+   <a href="#labo" data-v="labo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L4.5 18.5A1.6 1.6 0 0 0 5.9 21h12.2a1.6 1.6 0 0 0 1.4-2.5L14 9V3M7 15h10"/></svg>Labo</a>
    <a href="#donnees" data-v="donnees"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/></svg>Données</a>
    <a href="#avancement" data-v="avancement"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Avancement</a>
    <a href="#plan" data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4v16M5 5h11l-2 3.5L16 12H5"/></svg>Plan</a>
@@ -211,6 +214,18 @@ li.done .dot{background:var(--vert);border-color:var(--vert);color:var(--nuit)}l
     <article class="card s6"><div><h2>Volatilité par heure UTC</h2><p class="xs ter" id="t-hour"></p></div><svg class="ch" id="c-hour" height="190"></svg></article>
     <article class="card s6"><div><h2>Variance ratio</h2><p class="xs ter" id="t-vr"></p></div><div class="vr" id="vr"></div><p class="xs ter">Sous 1 : retour à la moyenne. Au-dessus : tendance. z au-delà de ±1,96 : significatif à 5 %.</p></article>
     <article class="card s12"><div><h2>Funding des perpétuels, annualisé</h2><p class="xs ter" id="t-fund"></p></div><svg class="ch" id="c-fund" height="190"></svg></article>
+   </div>
+  </section>
+
+  <!-- ================= LABORATOIRE ================= -->
+  <section class="view" id="v-labo">
+   <div class="chead"><div class="seg" id="labH"></div><div class="seg" id="labSym"></div><div class="seg" id="labFeat"></div></div>
+   <div class="grid">
+    <article class="card s5" id="labFiche"></article>
+    <article class="card s7" id="labVerdict"></article>
+    <article class="card s12"><div class="chead"><div><h2>IC de Spearman par horizon et par régime</h2><p class="xs ter" id="labIcSub"></p></div></div><div class="tw"><table class="heat"><thead id="labIcHead"></thead><tbody id="labIc"></tbody></table></div><p class="xs ter">Bleu : IC négatif (retour à la moyenne) · orange : IC positif (tendance) · grisé : |t| &lt; 2, non significatif. t calculé sur n/h observations indépendantes.</p></article>
+    <article class="card s7"><div class="chead"><div><h2>Walk-forward purgé</h2><p class="xs ter" id="labWfSub"></p></div></div><div class="tw"><table class="heat"><thead id="labWfHead"></thead><tbody id="labWf"></tbody></table></div><p class="xs ter">IC mesuré sur chaque bloc de test, jamais vu à l'apprentissage. La courbe de gains walk-forward viendra avec le moteur de backtest (EPIC-4).</p></article>
+    <article class="card s5" id="labFinal"></article>
    </div>
   </section>
 
@@ -415,7 +430,7 @@ if (D.risk) {
 {
  const T = D.trials || {by_hypothesis: {}}, ST = {brouillon: ['b-b', 'Brouillon'], validee: ['b-s', 'Validée'], abandonnee: ['b-d', 'Abandonnée'], invalide: ['b-a', 'Fiche invalide']};
  const hz = m => m == null ? '—' : m < 60 ? `${m} min` : `${nf(m / 60, m % 60 ? 1 : 0)} h`;
- $('hypTab').innerHTML = (D.hypotheses || []).map(h => `<tr><td><b>${esc(h.id)}</b> <span class="xs sec">${esc(h.titre)}</span></td><td class="hide-m xs">${hz(h.horizon_min)}</td><td class="r num">${T.by_hypothesis[h.id] || 0}</td><td class="r"><span class="bdg ${ST[h.statut][0]}">${ST[h.statut][1]}</span></td></tr>`).join('') || '<tr><td colspan="4" class="xs ter">Aucune fiche dans research/hypotheses.</td></tr>';
+ $('hypTab').innerHTML = (D.hypotheses || []).map(h => `<tr style="cursor:pointer" onclick="window.labPick='${esc(h.id)}';location.hash='labo'"><td><b>${esc(h.id)}</b> <span class="xs sec">${esc(h.titre)}</span></td><td class="hide-m xs">${hz(h.horizon_min)}</td><td class="r num">${T.by_hypothesis[h.id] || 0}</td><td class="r"><span class="bdg ${ST[h.statut][0]}">${ST[h.statut][1]}</span></td></tr>`).join('') || '<tr><td colspan="4" class="xs ter">Aucune fiche dans research/hypotheses.</td></tr>';
  const C = D.costs || [], cmax = Math.max(1, ...C.map(c => c.taker_rt_bp));
  $('costs').innerHTML = C.map(c => `<div class="hbar xs"><span class="sec">${esc(VENUE[c.venue] || c.venue)}</span><div class="track"><i style="width:${c.taker_rt_bp / cmax * 100}%;background:var(--alerte)"></i></div><b class="num" style="text-align:right">${nf(c.taker_rt_bp, 1)}</b></div>`).join('') + '<p class="xs ter">Ordre au marché (taker). Les signaux à forte rotation doivent rapporter plus que ce coût.</p>';
  $('act').innerHTML = P && P.merges.length ? P.merges.slice(0, 8).map(m => `<span class="ter num">${esc(dshort(m.date))}</span><span>${prLink(m.pr)} ${md(m.title)}</span>`).join('') : '<span class="ter">Aucune fusion trouvée.</span><span></span>';
@@ -484,8 +499,49 @@ if (P) {
  $('road').innerHTML = PH.map((p, i) => `<li class="${p[2]}"><span class="dot">${p[2] === 'done' ? '✓' : i}</span><div style="display:flex;flex-direction:column;gap:4px;padding-top:4px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3>Phase ${i} · ${esc(p[0])}</h3>${p[2] === 'now' ? '<span class="bdg b-b">En cours</span>' : ''}</div><p class="xs ter">${esc(p[1])}</p><p class="xs sec">${esc(p[3])}</p></div></li>`).join('');
 }
 
+/* ---------- laboratoire : une page par hypothèse ---------- */
+const LAB = D.lab || {};
+let labH = Object.keys(LAB).find(k => LAB[k].ic) || Object.keys(LAB)[0], labSym = null, labFeat = null;
+const VERD = {valide: ['b-s', 'Validée'], rejete: ['b-d', 'Rejetée'], en_attente: ['b-a', 'En attente de backtest']};
+const heat = (ic, t) => ic == null ? '' : `background:rgba(${ic < 0 ? '63,160,222' : '245,162,93'},${(0.1 + 0.55 * Math.min(1, Math.abs(ic) / 0.05)).toFixed(2)})`;
+const icCell = x => !x || x.ic == null ? '<td class="c ter">—</td>' : `<td class="c${Math.abs(x.t) < 2 ? ' ns' : ''}" style="${heat(x.ic)}">${nf(x.ic, 3)}<small>t ${nf(x.t, 1)}</small></td>`;
+function seg(id, items, cur, set) {
+ $(id).innerHTML = items.map(([k, l]) => `<button type="button" aria-pressed="${k === cur}" data-k="${esc(k)}">${esc(l)}</button>`).join('');
+ for (const b of $(id).querySelectorAll('button')) b.onclick = () => { set(b.dataset.k); renderLabo(); };
+}
+function renderLabo() {
+ const ids = Object.keys(LAB);
+ if (window.labPick && LAB[window.labPick]) { labH = window.labPick; labSym = labFeat = null; window.labPick = null; }
+ if (!ids.length) { $('labFiche').innerHTML = '<p class="xs ter">Aucune fiche. Écrire research/hypotheses/H-xxx.yaml puis lancer quant lab ic.</p>'; return; }
+ seg('labH', ids.map(k => [k, k]), labH, k => { labH = k; labSym = labFeat = null; });
+ const L = LAB[labH], F = L.fiche, I = L.ic ? L.ic.instruments : {}, syms = Object.keys(I);
+ if (!syms.includes(labSym)) labSym = syms[0];
+ const R = I[labSym], feats = R ? Object.keys(R.features) : [];
+ if (!feats.includes(labFeat)) labFeat = feats[0];
+ seg('labSym', syms.map(k => [k, NAME[k] || k]), labSym, k => { labSym = k; });
+ seg('labFeat', feats.map(k => [k, k.replace('_window1440', '')]), labFeat, k => { labFeat = k; });
+ $('labFiche').innerHTML = `<div class="chead"><div><h2>${esc(L.id)} · ${esc(F.titre)}</h2><p class="xs ter">${esc(F.famille)} · ${esc(F.instruments.join(', '))} · horizon ${F.horizon_min} min</p></div><span class="bdg b-b">${esc(F.statut)}</span></div><p class="xs sec">${esc(F.intuition)}</p><dl><dt>Essais inscrits</dt><dd>${L.n_essais}</dd><dt>Fin de la partie recherche</dt><dd>${L.ic ? esc(L.ic.research_end.slice(0, 10)) : '—'}</dd></dl>`;
+ const V = VERD[L.verdict], pf = (L.ic_prefiltre || []).filter(x => x.passe);
+ const mark = c => c.ok === true ? '<b class="ok">✓</b>' : c.ok === false ? '<b class="ko">✗</b>' : '<b class="na">○</b>';
+ $('labVerdict').innerHTML = `<div class="chead"><div><h2>Verdict</h2><p class="xs ter">Critères de passage du PRD, seuils de la fiche · hors échantillon, nets de coûts</p></div><span class="bdg ${V[0]}">${V[1]}</span></div>
+  <div class="crit xs">${L.criteres.map(c => `${mark(c)}<span>${esc(c.name)}</span><span class="num">${c.valeur == null ? '<span class="ter">à mesurer</span>' : nf(c.valeur, 2)}</span><span class="ter num">≥ ${nf(c.seuil, c.seuil % 1 ? 2 : 0)}</span>`).join('')}</div>
+  <p class="xs ${pf.length ? 'sec' : 'ter'}"><b>Pré-filtre IC</b> (|t| ≥ 3 sur chaque instrument, même signe sur ≥ 80 % des plis, encore significatif sur le pli le plus récent) : ${pf.length ? `passe sur ${pf.length} combinaison${pf.length > 1 ? 's' : ''} : ${esc(pf.slice(0, 6).map(x => x.feature.replace('_window1440', '') + ' à ' + x.h + ' min').join(', '))}` : L.ic ? 'aucune combinaison ne passe' : 'pas encore lancé (quant lab ic)'}. Indicatif : il ne valide rien.</p>`;
+ const H = R ? R.horizons : [];
+ const head = (first) => `<tr><th>${first}</th>${H.map(h => `<th class="r">${h} min</th>`).join('')}</tr>`;
+ $('labIcHead').innerHTML = head('Feature · régime');
+ $('labIcSub').textContent = R ? `${NAME[labSym] || labSym} · ${R.period[0].slice(0, 10)} → ${R.period[1].slice(0, 10)} · essai ${R.trial_id}` : 'pas encore de mesure';
+ $('labIc').innerHTML = R ? feats.map(f => { const e = R.features[f], sh = R.regime_share || {};
+  return `<tr><td><b>${esc(f.replace('_window1440', ''))}</b> <span class="xs ter">tous</span></td>${e.all.map(icCell).join('')}</tr>` + (e.regime ? ['Calme', 'Actif', 'Stress'].map(g => `<tr><td class="xs sec">&nbsp;&nbsp;${g} <span class="ter">${sh[g] != null ? nf(sh[g] * 100, 0) + ' %' : ''}</span></td>${e.regime[g].map(icCell).join('')}</tr>`).join('') : ''); }).join('') : '';
+ const W = R && R.features[labFeat] && R.features[labFeat].folds;
+ $('labWfHead').innerHTML = head('Bloc de test');
+ $('labWfSub').textContent = R && R.folds ? `${R.folds.length} plis · ${labFeat.replace('_window1440', '')} · purge ${Math.max(...H)} min + embargo 1 j` : '';
+ $('labWf').innerHTML = W ? R.folds.map((f, i) => `<tr><td class="xs"><b>Pli ${f.k}</b> <span class="ter">${esc(f.test_start.slice(0, 7))} → ${esc(f.test_end.slice(0, 7))}</span></td>${W.per_fold[i].map(icCell).join('')}</tr>`).join('') + `<tr><td class="xs sec">Même signe</td>${W.summary.map(x => `<td class="c num">${x.stable == null ? '—' : nf(x.stable * 100, 0) + ' %'}</td>`).join('')}</tr>` : '<tr><td class="xs ter">Relancer quant lab ic pour les plis.</td></tr>';
+ const FB = L.ic_final;
+ $('labFinal').innerHTML = `<div class="chead"><div><h2>Bloc final</h2><p class="xs ter">20 % les plus récents, depuis le ${L.ic ? esc(L.ic.research_end.slice(0, 10)) : '—'}</p></div><span class="bdg ${FB ? 'b-a' : 'b-v'}">${FB ? 'Lu une fois' : 'Verrouillé'}</span></div>` + (FB && FB.instruments[labSym] ? `<p class="xs sec">Essai ${esc(FB.trial_id)} · lecture définitive.</p><div class="tw"><table class="heat"><thead>${head('Feature')}</thead><tbody>${Object.entries(FB.instruments[labSym].features).map(([f, e]) => `<tr><td class="xs"><b>${esc(f.replace('_window1440', ''))}</b></td>${e.all.map(icCell).join('')}</tr>`).join('')}</tbody></table></div>` : `<p class="xs sec">Une seule lecture par signal, inscrite au registre avant lecture :</p><p class="xs"><code>uv run quant lab final ${esc(L.id)} --feature … --confirm</code></p><p class="xs ter">À lancer seulement quand le signal est figé et que vous le décidez.</p>`);
+}
+
 /* ---------- navigation ---------- */
-const VIEWS = {tableau: ['Tableau de bord', 'Recherche quantitative · aucun capital engagé'], signaux: ['Signaux', 'Premières mesures sur les données'], donnees: ['Données', 'Contrôle qualité automatique'], avancement: ['Avancement', P ? `${P.done} tâches sur ${P.total} · ${P.current || 'terminé'}` : 'Plan de livraison'], plan: ['Plan', 'Six phases, de la donnée au réel']};
+const VIEWS = {tableau: ['Tableau de bord', 'Recherche quantitative · aucun capital engagé'], signaux: ['Signaux', 'Premières mesures sur les données'], labo: ['Laboratoire', 'Une page par hypothèse : fiche, IC, walk-forward, verdict'], donnees: ['Données', 'Contrôle qualité automatique'], avancement: ['Avancement', P ? `${P.done} tâches sur ${P.total} · ${P.current || 'terminé'}` : 'Plan de livraison'], plan: ['Plan', 'Six phases, de la donnée au réel']};
 function route() {
  const v = location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'tableau';
  for (const k in VIEWS) $('v-' + k).classList.toggle('on', k === v);
@@ -493,6 +549,7 @@ function route() {
  $('vtitle').textContent = VIEWS[v][0]; $('vsub').textContent = VIEWS[v][1];
  if (v === 'tableau') { renderChart(); renderRegime(); }
  if (v === 'signaux') renderSignaux();
+ if (v === 'labo') renderLabo();
 }
 addEventListener('hashchange', route);
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(route, 150); });

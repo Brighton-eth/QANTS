@@ -27,6 +27,7 @@ uv run quant features build ETHUSDT       # features causales (cache data/featur
 uv run quant costs show                    # coût aller-retour par venue (config/costs.yaml)
 uv run quant costs estimate                # demi-spread estimé sur les barres -> data/reports/costs.json
 uv run quant lab ic H-002 --feature ret_z:h=240   # IC Spearman par horizon, régime et pli walk-forward (hors bloc final)
+uv run quant lab verdict H-002              # verdict (DSR, trades, Sharpe net) + pré-filtre IC ; page Labo de la console
 uv run quant lab folds BTCUSDT             # plis walk-forward purgés (purge + embargo)
 uv run quant lab final H-002 --feature ret_z:h=240 --confirm   # bloc final : UNE lecture par signal, journalisée
 ```
