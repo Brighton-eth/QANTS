@@ -24,6 +24,10 @@ Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
 6. Ne jamais lire le bloc final de test (20 % les plus récents) sauf via
    `quant lab final <id> --feature ... --confirm`, sur demande explicite de l'utilisateur.
    Une seule lecture par signal ; elle est inscrite au registre des essais avant lecture.
+   Modèle panel (H-017, décision du 17/12/2026) : lecture mois par mois, dans l'ordre,
+   via `quant xs final --mois AAAA-MM --confirm`, une seule fois par mois et par configuration.
+   Toute modification du modèle après un mois est inscrite au registre et ne se juge que sur
+   les mois suivants, jamais sur un mois déjà lu.
 7. Ne jamais passer en mode live, ni modifier config/risk.yaml (limites,
    paliers de capital), sans demande explicite de l'utilisateur.
 8. Aucun secret dans le code, les tests, les journaux ou les commits.

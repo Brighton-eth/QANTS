@@ -835,3 +835,21 @@ def xs_model_cmd(
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
+
+
+@xs_app.command("final")
+def xs_final_cmd(
+    mois: Annotated[str, typer.Option(help="Mois du bloc final à lire, ex. 2025-12")],
+    confirm: Annotated[
+        bool, typer.Option("--confirm", help="Lecture demandée par l'utilisateur")
+    ] = False,
+) -> None:
+    """Lit UN mois du bloc final (dans l'ordre, une seule fois), modèle panel H-017."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_final
+
+    try:
+        xs_final.run_month(mois, confirm=confirm, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
