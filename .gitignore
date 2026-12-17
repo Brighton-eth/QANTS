@@ -16,3 +16,4 @@ __pycache__/
 console/index.html
 data/paper/
 data/xs/
+research/trials.parquet
