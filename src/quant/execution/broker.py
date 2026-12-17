@@ -42,6 +42,7 @@ class Broker(Protocol):
         self, symbol: str, qty: float, kind: Kind, expected: float, price: float | None = None
     ) -> Fill | None: ...
     def close_all(self) -> None: ...
+    def cancel(self, symbol: str) -> None: ...
 
 
 # --- simulateur ---------------------------------------------------------------------------
@@ -92,6 +93,9 @@ class SimBroker:
             raise BrokerError("ordre limite sans prix")
         self.pending[symbol] = (qty, price, expected)
         return None
+
+    def cancel(self, symbol: str) -> None:
+        self.pending.pop(symbol, None)
 
     def close_all(self) -> None:
         self.pending.clear()
@@ -167,6 +171,9 @@ class DemoBroker:
             pd.Timestamp(o["timestamp"], unit="ms", tz="UTC"),
             maker=kind == "limit",
         )
+
+    def cancel(self, symbol: str) -> None:
+        self.ex.cancel_all_orders(_market(symbol))
 
     def close_all(self) -> None:
         for sym, qty in self.positions().items():

@@ -37,6 +37,36 @@ LIMIT_PENETRATION_BP = 1.0  # file d'attente : le prix doit traverser la limite 
 DAYS_PER_YEAR = 365.0
 
 
+class ExtremeRule:
+    """Machine à états d'une position, pas à pas : la même règle sert au backtest
+    (``extreme_rule``) et au paper trading (une décision par barre close)."""
+
+    def __init__(
+        self,
+        threshold: float,
+        hold: int,
+        direction: Direction = "reversion",
+        size: float = 1.0,
+        side: Side = "deux",
+    ) -> None:
+        self.threshold, self.hold, self.size, self.side = threshold, hold, size, side
+        self.sgn = -1.0 if direction == "reversion" else 1.0
+        self.pos, self.since = 0.0, 0
+
+    def step(self, v: float, blocked: bool = False) -> float:
+        if self.pos != 0.0:
+            self.since += 1
+            crossed = np.isfinite(v) and (v * self.pos * self.sgn) <= 0  # revenu de l'autre côté
+            if self.since >= self.hold or crossed:
+                self.pos = 0.0
+        if self.pos == 0.0 and np.isfinite(v) and abs(v) > self.threshold and not blocked:
+            new = self.sgn * np.sign(v) * self.size
+            if (self.side == "long" and new < 0) or (self.side == "court" and new > 0):
+                new = 0.0
+            self.pos, self.since = float(new), 0
+        return self.pos
+
+
 def extreme_rule(
     signal: pd.Series,
     threshold: float,
@@ -56,21 +86,8 @@ def extreme_rule(
         if blocked is not None
         else np.zeros(len(z), dtype=bool)
     )
-    sgn = -1.0 if direction == "reversion" else 1.0
-    out = np.zeros(len(z))
-    pos, since = 0.0, 0
-    for t, v in enumerate(z):
-        if pos != 0.0:
-            since += 1
-            crossed = np.isfinite(v) and (v * pos * sgn) <= 0  # signal revenu de l'autre côté
-            if since >= hold or crossed:
-                pos = 0.0
-        if pos == 0.0 and np.isfinite(v) and abs(v) > threshold and not block[t]:
-            new = sgn * np.sign(v) * size
-            if (side == "long" and new < 0) or (side == "court" and new > 0):
-                new = 0.0
-            pos, since = new, 0
-        out[t] = pos
+    rule = ExtremeRule(threshold, hold, direction, size, side)
+    out = np.array([rule.step(float(v), bool(b)) for v, b in zip(z, block, strict=True)])
     return pd.Series(out, index=signal.index, name="target")
 
 
