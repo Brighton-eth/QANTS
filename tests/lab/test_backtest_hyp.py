@@ -86,3 +86,16 @@ def test_injected_edge_passes_noise_fails(lab: Path, monkeypatch: pytest.MonkeyP
     v = json.loads((lab / "reports/lab/H-002/verdict.json").read_text())
     assert v["verdict"] == "rejete"
     assert trials.current()["status"].tolist() == ["done", "done"]
+
+
+def test_hours_filter_blocks_entries(lab: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from quant.cli import _hours
+
+    assert _hours("0-2,22") == [0, 1, 2, 22] and _hours(None) is None
+    free = CostModel("binance_spot", 0.0, 0.0, 0.0, 0.0, funding=False)
+    _wire(monkeypatch, _fake(20, 1, revert=True), free)
+    every = backtest.run("H-002", "ret_z:h=1,window=240", 2.0, 2, symbols=["BTCUSDT"])
+    night = backtest.run("H-002", "ret_z:h=1,window=240", 2.0, 2, symbols=["BTCUSDT"], hours=[3])
+    assert night["config"]["heures_utc"] == [3]
+    ratio = night["instruments"]["BTCUSDT"]["trades"] / every["instruments"]["BTCUSDT"]["trades"]
+    assert 0.02 < ratio < 0.07  # une heure sur 24
