@@ -125,3 +125,19 @@ def test_run_refuses_without_fiche_and_logs_trial(
     folds = r["features"]["ret_z_h30_window1440"]["folds"]
     assert len(folds["per_fold"]) == len(r["folds"]) == 5
     assert all(0 <= x["stable"] <= 1 for x in folds["summary"] if x["stable"] is not None)
+
+
+def test_run_accepts_slow_horizons(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    hyp = tmp_path / "hyp"
+    hyp.mkdir()
+    shutil.copy(settings.ROOT / "research/hypotheses/H-002.yaml", hyp / "H-002.yaml")
+    monkeypatch.setattr(journal, "HYPOTHESES", hyp)
+    monkeypatch.setattr(trials, "TRIALS", tmp_path / "trials.parquet")
+    monkeypatch.setattr(settings, "REPORTS", tmp_path / "reports")
+    c = walk(40_000, start="2024-03-01")
+    fake = pd.DataFrame({"close": c, "high": c, "low": c, "volume": 1.0})
+    monkeypatch.setattr(panel_mod, "build_panel", lambda sym: fake)
+    monkeypatch.setattr(ic, "latest_regimes", lambda sym: None)
+    out = ic.run("H-002", ["ret_z:h=30"], ["BTCUSDT"], (240, 1440))
+    r = out["instruments"]["BTCUSDT"]["features"]["ret_z_h30_window1440"]
+    assert [x["h"] for x in r["all"]] == [240, 1440]

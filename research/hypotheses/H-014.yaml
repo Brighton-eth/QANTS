@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.6), à valider par le chercheur.
+id: H-014
+titre: Pression des agresseurs sur 24 heures
+intuition: >
+  Version lente de H-009 : la pression des ordres agresseurs moyennée sur 24 heures
+  (z-score sur 30 jours). Un déséquilibre durable d'acheteurs ou de vendeurs pressés
+  annoncerait un retournement sur plusieurs heures, quand ils ont fini d'acheter ou de
+  vendre. Le signe est fixé par l'IC à 4 à 24 heures.
+famille: microstructure
+instruments: [BTCUSDT, ETHUSDT]
+features: [taker_flow_days30_window1440]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 480}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

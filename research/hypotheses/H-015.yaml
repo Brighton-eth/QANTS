@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.6), à valider par le chercheur.
+id: H-015
+titre: Intérêt ouvert et prix sur 24 heures
+intuition: >
+  Version lente de H-011 : variations du prix et de l'intérêt ouvert sur 24 heures. Un
+  afflux de nouvelles positions (OI en forte hausse) fragilise le marché (levier, risque
+  de liquidations) ; un mouvement de 24 h porté par des fermetures s'inverserait. On
+  mesure les trois colonnes (produit, prix seul, OI seul).
+famille: positionnement
+instruments: [BTCUSDT, ETHUSDT]
+features: [oi_price_days30_h1440]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 1440}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon

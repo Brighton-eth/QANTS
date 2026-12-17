@@ -47,7 +47,7 @@ def small_params(name: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for k, v in REGISTRY[name].defaults.items():
         if k == "days":
-            out[k] = 1
+            out[k] = 2 if name == "hour_drift" else 1  # écart-type : 2 jours au moins
         elif k in ("window", "halflife") and isinstance(v, int):
             out[k] = min(v, 200)
     return out

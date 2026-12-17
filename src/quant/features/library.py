@@ -168,3 +168,20 @@ def oi_price(p: pd.DataFrame, h: int, days: int) -> pd.DataFrame:
     zr = _z(_logret(p["close"], h), w)
     zo = _z(_logret(p["oi"], h), w)
     return pd.DataFrame({"dir": zr * zo, "ret_z": zr, "oi_z": zo}, index=p.index)
+
+
+@feature("hour_drift", h=240, days=60)
+def hour_drift(p: pd.DataFrame, h: int, days: int) -> pd.DataFrame:
+    """Saisonnalité des rendements : moyenne, sur les ``days`` jours précédents, du rendement
+    des ``h`` minutes qui suivaient la même heure de la journée, divisée par son écart-type
+    (t-stat). Causal : le rendement parti à t - k jours est terminé à t si h <= 1440, k >= 1."""
+    if h > 1440:
+        raise ValueError("h doit être <= 1440 minutes")
+    r = _logret(p["close"], h)
+    shifted = [r.shift(k * 1440 - h) for k in range(1, days + 1)]
+    m = pd.concat(shifted, axis=1)
+    n = m.notna().sum(axis=1)
+    mean = m.mean(axis=1)
+    sd = m.std(axis=1)
+    t = (mean / sd * np.sqrt(n)).where(n >= days // 2)
+    return pd.DataFrame({"t": t}, index=p.index)

@@ -137,3 +137,15 @@ def test_oi_price_sign() -> None:
     assert FeatureSpec.of("oi_price", h=60, days=1).compute(p).iloc[-1, 0] > 0
     p["oi"] = 1e5 * np.exp(noise * 0.3 - up)
     assert FeatureSpec.of("oi_price", h=60, days=1).compute(p).iloc[-1, 0] < 0
+
+
+def test_hour_drift_finds_daily_pattern() -> None:
+    """Hausse régulière entre 10 h et 14 h : le signal est positif à 10 h, pas à 20 h."""
+    idx = pd.date_range("2024-01-01", periods=1440 * 20, freq="1min", tz="UTC")
+    rng = np.random.default_rng(6)
+    step = rng.normal(0, 1e-4, len(idx)) + np.where((idx.hour >= 10) & (idx.hour < 14), 2e-5, 0)
+    p = pd.DataFrame({"close": 100 * np.exp(np.cumsum(step))}, index=idx)
+    out = FeatureSpec.of("hour_drift", h=240, days=10).compute(p).iloc[:, 0]
+    last = idx[-1].normalize()
+    assert out[last + pd.Timedelta(hours=10)] > 3
+    assert abs(out[last + pd.Timedelta(hours=20)]) < 3
