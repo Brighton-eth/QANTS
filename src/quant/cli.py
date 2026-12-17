@@ -414,6 +414,9 @@ def lab_backtest(
         str | None, typer.Option(help="colonne de la feature, ex. z (défaut : la première)")
     ] = None,
     cote: Annotated[str, typer.Option(help="deux, long ou court")] = "deux",
+    ordres: Annotated[
+        str, typer.Option(help="marche (taker) ou limite (maker, mode événementiel)")
+    ] = "marche",
 ) -> None:
     """Backtest net de coûts, walk-forward hors bloc final ; essai inscrit, verdict à jour."""
     from typing import cast
@@ -421,6 +424,9 @@ def lab_backtest(
     from quant.backtest.vectorized import BacktestRefused
     from quant.lab import backtest, journal
 
+    if ordres not in ("marche", "limite"):
+        typer.echo("ordres : marche ou limite", err=True)
+        raise typer.Exit(1)
     if cote not in ("deux", "long", "court"):
         typer.echo("cote : deux, long ou court", err=True)
         raise typer.Exit(1)
@@ -449,6 +455,7 @@ def lab_backtest(
             _hours(heures),
             colonne,
             cast(backtest.Side, cote),
+            cast(backtest.Orders, ordres),
         )
     except (journal.HypothesisRefused, BacktestRefused, FileNotFoundError, KeyError) as e:
         typer.echo(f"Refusé : {e}", err=True)

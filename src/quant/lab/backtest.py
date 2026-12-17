@@ -23,12 +23,17 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
+from quant.backtest import events as ev
 from quant.backtest import market
 from quant.backtest import vectorized as vb
 from quant.lab import ic, journal, metrics, split, trials, verdict, walkforward
 
 Direction = Literal["reversion", "tendance"]
 Side = Literal["deux", "long", "court"]
+Orders = Literal["marche", "limite"]
+LIMIT_TTL = 5  # barres avant annulation d'un ordre limite non rempli
+LIMIT_PENETRATION_BP = 1.0  # file d'attente : le prix doit traverser la limite d'1 pb
+# Entrées en limite (un signal peut être manqué) ; sorties en limite, puis au marché.
 DAYS_PER_YEAR = 365.0
 
 
@@ -95,6 +100,7 @@ def run(
     hours: list[int] | None = None,
     column: str | None = None,
     side: Side = "deux",
+    orders: Orders = "marche",
 ) -> dict[str, Any]:
     """Backtest net de coûts sur la partie recherche ; essai inscrit, verdict régénéré."""
     from quant import settings
@@ -116,6 +122,7 @@ def run(
         "heures_utc": sorted(hours) if hours else None,
         "colonne": column,
         "cote": side,
+        "ordres": orders,
     }
     panels = {s: split.research_part(build_panel(s)) for s in syms}
     tid = trials.start(hyp.id, cfg, "|".join(fingerprint(p) for p in panels.values()))
@@ -167,8 +174,21 @@ def _evaluate(
             )
             blocked = off if blocked is None else (blocked | off)
         tgt = extreme_rule(sig, threshold, hold, direction, blocked, size, cfg.get("cote", "deux"))
-        res = vb.run(bars, tgt, mk.cost, funding=mk.funding, max_leverage=max_lev)
-        entries = int(((tgt != 0) & (tgt.shift(fill_value=0.0) == 0)).sum())
+        limit = cfg.get("ordres", "marche") == "limite"
+        if limit:
+            pol = ev.OrderPolicy(
+                kind="limit",
+                ttl=LIMIT_TTL,
+                penetration_bp=LIMIT_PENETRATION_BP,
+                fallback_exit=True,
+            )
+            res: vb.Result = ev.run(
+                bars, tgt, mk.cost, policy=pol, funding=mk.funding, max_leverage=max_lev
+            )
+        else:
+            res = vb.run(bars, tgt, mk.cost, funding=mk.funding, max_leverage=max_lev)
+        held = res.held
+        entries = int(((held != 0) & (held.shift(fill_value=0.0) == 0)).sum())
         n_trades += entries
         s = res.summary()
         per[sym] = {
@@ -178,7 +198,8 @@ def _evaluate(
             "funding": round(s["funding"], 5),
             "net": round(s["net"], 5),
             "brut_par_trade_pb": round(s["gross"] / max(entries, 1) / size * 1e4, 2),
-            "cout_aller_retour_pb": round(2 * mk.cost.rate("taker") * 1e4, 2),
+            "cout_aller_retour_pb": round(2 * mk.cost.rate("maker" if limit else "taker") * 1e4, 2),
+            "signaux": int(((tgt != 0) & (tgt.shift(fill_value=0.0) == 0)).sum()),
         }
         nets.append(daily(res.net))
         grosses.append(daily(res.gross))
