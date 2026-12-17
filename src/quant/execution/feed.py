@@ -32,6 +32,12 @@ class Bar:
     volume: float
 
 
+def is_kline(msg: dict[str, Any]) -> bool:
+    """Message kline, barre close ou non : une donnée de prix fraîche pour le coupe-circuit."""
+    data = msg.get("data", msg)
+    return data.get("e") == "kline" and bool(data.get("k"))
+
+
 def parse_kline(msg: dict[str, Any]) -> Bar | None:
     """Message combiné ``{"stream":…, "data":{"e":"kline","k":{…}}}`` -> barre close."""
     data = msg.get("data", msg)
@@ -77,6 +83,7 @@ async def stream_bars(
     on_alive: Callable[[pd.Timestamp], None],
     stop: asyncio.Event,
     url: str | None = None,
+    on_data: Callable[[pd.Timestamp], None] | None = None,
 ) -> None:
     """Boucle WebSocket avec reconnexion ; ``on_alive`` à chaque message (battement)."""
     import websockets
@@ -85,8 +92,12 @@ async def stream_bars(
         try:
             async with websockets.connect(url or stream_url(symbols), ping_interval=15) as ws:
                 async for raw in ws:
-                    on_alive(pd.Timestamp.now(tz="UTC"))
-                    bar = parse_kline(json.loads(raw))
+                    now = pd.Timestamp.now(tz="UTC")
+                    on_alive(now)
+                    msg = json.loads(raw)
+                    if on_data is not None and is_kline(msg):
+                        on_data(now)  # chaque mise à jour de prix, close ou non
+                    bar = parse_kline(msg)
                     if bar is not None:
                         await on_bar(bar)
                     if stop.is_set():

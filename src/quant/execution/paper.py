@@ -250,7 +250,13 @@ async def run_live(
             stop.set()
 
     await asyncio.gather(
-        feed.stream_bars(symbols, on_bar, trader.router.kill.on_heartbeat, stop),
+        feed.stream_bars(
+            symbols,
+            on_bar,
+            trader.router.kill.on_heartbeat,
+            stop,
+            on_data=trader.router.kill.on_data,
+        ),
         refresh_ls(),
         guard(),
         timer(),

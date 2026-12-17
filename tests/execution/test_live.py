@@ -4,7 +4,14 @@ import numpy as np
 import pandas as pd
 
 from quant.data.panel import asof_metrics
-from quant.execution.feed import BarBook, parse_kline, parse_ls, stream_url
+from quant.execution.feed import (
+    BarBook,
+    is_kline,
+    parse_kline,
+    parse_ls,
+    stream_bars,
+    stream_url,
+)
 from quant.execution.live import LiveCrowd
 from quant.features import FeatureSpec
 from quant.lab.backtest import ExtremeRule, extreme_rule
@@ -54,6 +61,56 @@ def test_parse_kline_only_closed_bars() -> None:
         and bar.close == 1.5
         and bar.ts == pd.Timestamp("2025-01-06 10:00", tz="UTC")
     )
+
+
+def test_unclosed_kline_counts_as_fresh_data() -> None:
+    """Le coupe-circuit (30 s) doit voir les mises à jour de prix, pas seulement les barres
+    closes (une par minute) : sinon il se déclenche avant la première clôture."""
+    k = {"t": 1736157600000, "s": "BTCUSDT", "o": "1", "h": "2", "l": "0.5", "c": "1.5", "v": "3"}
+    assert is_kline({"stream": "x", "data": {"e": "kline", "k": {**k, "x": False}}})
+    assert is_kline({"e": "kline", "k": {**k, "x": True}})
+    assert not is_kline({"result": None, "id": 1})
+
+
+def test_stream_reports_data_on_every_kline_message() -> None:
+    import asyncio
+    import json
+
+    import websockets
+
+    k = {"t": 1736157600000, "s": "BTCUSDT", "o": "1", "h": "2", "l": "0.5", "c": "1.5", "v": "3"}
+    msgs = [{"e": "kline", "k": {**k, "x": False}}, {"e": "kline", "k": {**k, "x": True}}]
+    bars: list[object] = []
+    ticks: list[pd.Timestamp] = []
+
+    async def scenario() -> None:
+        stop = asyncio.Event()
+
+        async def serve(ws: websockets.ServerConnection) -> None:
+            for m in msgs:
+                await ws.send(json.dumps(m))
+            await ws.wait_closed()
+
+        async def on_bar(bar: object) -> None:
+            bars.append(bar)
+            stop.set()
+
+        async with websockets.serve(serve, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            await asyncio.wait_for(
+                stream_bars(
+                    ["BTCUSDT"],
+                    on_bar,
+                    lambda ts: None,
+                    stop,
+                    url=f"ws://127.0.0.1:{port}",
+                    on_data=ticks.append,
+                ),
+                timeout=5,
+            )
+
+    asyncio.run(scenario())
+    assert len(ticks) == 2 and len(bars) == 1
 
 
 def test_bar_book_detects_gaps_and_duplicates() -> None:
