@@ -107,7 +107,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 | FR-LAB-02 | Compteur global d'essais : chaque exécution est enregistrée, même abandonnée | Le N du Sharpe déflaté vient de ce compteur |
 | FR-LAB-03 | Étiquetage triple barrière et cible rendement/volatilité | Tests sur trajectoires synthétiques connues |
 | FR-LAB-04 | IC de Spearman par horizon et par régime | Rapport avec IC(h) pour h = 1, 5, 15, 60, 240 min |
-| FR-LAB-05 | Validation walk-forward purgée avec embargo ; bloc final de 20 % verrouillé | Le bloc final ne peut être lu qu'une fois par signal, via une commande explicite qui l'inscrit au journal |
+| FR-LAB-05 | Validation walk-forward purgée avec embargo ; bloc final de 20 % verrouillé | Le bloc final ne peut être lu qu'une fois par signal, via une commande explicite qui l'inscrit au journal. Modèle panel (décision du 17/12/2026) : lecture séquentielle mois par mois (`quant xs final`), réentraînement à fenêtre croissante sur les seuls mois déjà révélés, conception figée ; un changement de conception est un nouvel essai, jugé sur les mois non lus |
 | FR-LAB-06 | Métriques : Sharpe net, PSR, Sharpe déflaté, MinTRL, perte maximale, nombre de trades, rotation | Valeurs vérifiées contre une implémentation de référence sur séries simulées |
 | FR-LAB-07 | Verdict automatique selon les critères de passage | DSR ≥ 0,95 hors échantillon, ≥ 300 trades, rentable après coûts |
 
@@ -374,6 +374,8 @@ Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois 
 - [x] T-10.2 Features en coupe transversale, univers éligible point-in-time, étiquettes relatives (FR-FEAT-04)
 - [x] T-10.3 Modèle unique ridge puis arbres, walk-forward purgé, portefeuille neutre et rapport (FR-COMB-05)
 - [x] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
+- [ ] T-10.5 Bloc final mois par mois (`quant xs final`), bilan après chaque mois
+- [ ] T-10.6 Paper trading du modèle panel sur le compte démo : `quant xs train` (modèle figé sur les mois révélés), `quant xs decide` (à blanc), `quant xs paper --courtier demo` (décision à 00/08/16 h UTC, ordres limites GTX puis marché 55 min après, risque par contrat avec stop = volatilité 8 h, journal data/paper/xs-*.jsonl)
 
 ## Fichier CLAUDE.md
 
@@ -403,6 +405,8 @@ Spécification complète : PRD.md. Exigences numérotées FR-xxx et NFR-x.
    dans le Sharpe déflaté.
 6. Ne jamais lire le bloc final de test (20 % les plus récents) sauf via
    `quant lab final --hypothesis <id>`, sur demande explicite de l'utilisateur.
+   Modèle panel (H-017, décision du 17/12/2026) : lecture mois par mois, dans l'ordre,
+   via `quant xs final --mois AAAA-MM --confirm`, une seule fois par mois et par configuration.
 7. Ne jamais passer en mode live, ni modifier config/risk.yaml (limites,
    paliers de capital), sans demande explicite de l'utilisateur.
 8. Aucun secret dans le code, les tests, les journaux ou les commits.

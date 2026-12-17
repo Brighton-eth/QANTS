@@ -835,3 +835,91 @@ def xs_model_cmd(
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
+
+
+@xs_app.command("final")
+def xs_final_cmd(
+    mois: Annotated[str, typer.Option(help="Mois du bloc final à lire, ex. 2025-12")],
+    confirm: Annotated[
+        bool, typer.Option("--confirm", help="Lecture demandée par l'utilisateur")
+    ] = False,
+) -> None:
+    """Lit UN mois du bloc final (dans l'ordre, une seule fois), modèle panel H-017."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_final
+
+    try:
+        xs_final.run_month(mois, confirm=confirm, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+
+
+@xs_app.command("train")
+def xs_train_cmd() -> None:
+    """Entraîne et fige le modèle panel sur les données révélées (recherche + mois lus)."""
+    from quant.reports import xs_train
+
+    meta = xs_train.train()
+    typer.echo(
+        f"Modèle entraîné jusqu'au {meta['trained_until']} sur {meta['rows']} lignes "
+        f"-> data/models/{xs_train.NAME}.pkl"
+    )
+
+
+@xs_app.command("decide")
+def xs_decide_cmd() -> None:
+    """Décision à blanc sur les données en direct : poids cibles, aucun ordre."""
+    import pandas as pd
+
+    from quant.data import xs_api
+    from quant.reports import xs_train
+    from quant.xs import live
+
+    model, meta = xs_train.load()
+    now = pd.Timestamp.now(tz="UTC")
+    bars, fund = xs_api.fetch(xs_api.candidates(), now)
+    d = live.decide(model, meta["design"], bars, fund, now)
+    typer.echo(
+        f"Barre {d.ts} : univers {d.universe}, {len(d.weights)} positions, "
+        f"levier brut {d.weights.abs().sum():.2f}, net {d.weights.sum():+.3f}"
+    )
+    for sym, w in d.weights.sort_values().items():
+        typer.echo(f"{sym:16} {w:+.4f}")
+
+
+@xs_app.command("paper")
+def xs_paper_cmd(
+    courtier: Annotated[str, typer.Option(help="demo (compte démo Binance) ou sim")] = "demo",
+    heures: Annotated[float | None, typer.Option(help="durée ; défaut : sans fin")] = None,
+) -> None:
+    """Paper trading du modèle panel : décision toutes les 8 h, limites puis marché."""
+    import pandas as pd
+
+    from quant.data import xs_api
+    from quant.execution import broker as brk
+    from quant.execution import xs_paper
+    from quant.reports import xs_train
+
+    model, meta = xs_train.load()
+    if courtier == "demo":
+        try:
+            b: brk.Broker = brk.DemoBroker()
+        except brk.BrokerError as e:
+            typer.echo(str(e), err=True)
+            raise typer.Exit(1) from e
+    else:
+        b = brk.SimBroker(cash=1000.0)
+    now = pd.Timestamp.now(tz="UTC")
+    p = xs_paper.make(
+        b,
+        model,
+        meta["design"],
+        courtier == "sim",
+        lambda t: xs_api.fetch(xs_api.candidates(), t),  # univers recalculé à chaque décision
+        xs_api.last_prices,
+        now,
+    )
+    typer.echo(f"Modèle entraîné jusqu'au {meta['trained_until']} ; journal data/paper/xs-*.jsonl")
+    xs_paper.run(p, hours=heures)
+    typer.echo(f"Arrêt : {len(p.events)} événements ({p.router.kill.reason or 'fin de durée'})")

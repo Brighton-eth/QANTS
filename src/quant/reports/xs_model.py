@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -43,9 +44,14 @@ MODELS: dict[str, Callable[[], model.Regressor]] = {
 
 
 def load_panel(
-    top: int, end: pd.Timestamp
+    top: int,
+    end: pd.Timestamp,
+    bars: dict[str, pd.DataFrame] | None = None,
+    funding: dict[str, pd.DataFrame] | None = None,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, dict[str, pd.DataFrame]]:
-    bars = xs_data.read_bars()
+    """Panel large tronqué à ``end`` (exclu). Par défaut : archives locales (data/xs) ;
+    en direct, ``bars`` et ``funding`` viennent de l'API publique."""
+    bars = xs_data.read_bars() if bars is None else bars
     bars = {s: b[b["ts"] < end] for s, b in bars.items()}
     idx = pd.date_range(
         min(b["ts"].min() for b in bars.values() if len(b)), end, freq="1h", inclusive="left"
@@ -55,7 +61,8 @@ def load_panel(
     ever = mask.columns[mask.any()]
     p = {f: v[ever] for f, v in p.items()}
     mask = mask[ever]
-    fund = xs_data.read_funding(list(ever))
+    fund = xs_data.read_funding(list(ever)) if funding is None else funding
+    fund = {s: f for s, f in fund.items() if s in set(ever)}
     fund = {s: f[f["ts"] < end] for s, f in fund.items()}
     p["funding"] = asof_funding(idx, fund).reindex(columns=ever)
     return p, mask, fund
@@ -76,6 +83,62 @@ def daily(r: pd.Series) -> pd.Series:
     return (1 + r).groupby(pd.DatetimeIndex(r.index).floor("D")).prod() - 1
 
 
+@dataclass
+class Dataset:
+    p: dict[str, pd.DataFrame]
+    mask: pd.DataFrame
+    fund: dict[str, pd.DataFrame]
+    feats: dict[str, pd.DataFrame]
+    X: pd.DataFrame
+    times: pd.DatetimeIndex
+    fe: pd.DataFrame
+
+
+def build_dataset(
+    top: int,
+    end: pd.Timestamp,
+    rebalance_h: int = 8,
+    bars: dict[str, pd.DataFrame] | None = None,
+    funding: dict[str, pd.DataFrame] | None = None,
+) -> Dataset:
+    """Panel tronqué à ``end`` (exclu), features rangées, lignes aux heures de décision."""
+    p, mask, fund = load_panel(top, end, bars, funding)
+    feats = build_features(p, mask)
+    ranks = {n: xs_rank(f, mask).astype("float32") for n, f in feats.items()}
+    idx = pd.DatetimeIndex(p["close"].index)
+    times = pd.DatetimeIndex(idx[(idx.hour % rebalance_h) == rebalance_h - 1])
+    X = model.stack(ranks, times)
+    keep = mask.loc[times].stack(future_stack=True).reindex(X.index).fillna(False).to_numpy(bool)
+    fe = portfolio.funding_events(idx, fund)
+    return Dataset(p, mask, fund, feats, X[keep], times, fe)
+
+
+def target_and_weights(
+    d: Dataset, pred: pd.Series, h: int, rebalance_h: int, gross: float, cap: float, buffer: float
+) -> pd.DataFrame:
+    """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon)."""
+    scores = portfolio.smooth(pred.unstack("symbol"), max(1, h // rebalance_h))
+    at = pd.DatetimeIndex(scores.index)
+    target = portfolio.weights(
+        scores,
+        gross,
+        vol=d.feats["vol_168h"].reindex(index=at, columns=scores.columns),
+        beta=d.feats["beta_btc"].reindex(index=at, columns=scores.columns),
+        cap=cap,
+    )
+    return portfolio.apply_buffer(target, buffer)
+
+
+def labels(d: Dataset, h: int) -> tuple[pd.Series, pd.Series]:
+    """Cible d'apprentissage (rang du rendement relatif net du funding, ajusté du risque)
+    et rendement relatif brut pour l'IC."""
+    y_raw = forward_relative(d.p["close"], d.mask, h, d.fe)
+    y_adj = y_raw / (d.feats["vol_168h"] * float(np.sqrt(h)))
+    y = model.stack({"y": xs_rank(y_adj, d.mask)}, d.times)["y"].reindex(d.X.index)
+    y_ic = model.stack({"y": y_raw}, d.times)["y"].reindex(d.X.index)
+    return y, y_ic
+
+
 def run(
     top: int = 50,
     horizons: tuple[int, ...] = (8, 24),
@@ -90,19 +153,13 @@ def run(
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
-    p, mask, fund = load_panel(top, end)
+    ds = build_dataset(top, end, rebalance_h)
+    p, feats, X, fe = ds.p, ds.feats, ds.X, ds.fe
+    idx = pd.DatetimeIndex(p["close"].index)
     progress(
         f"panel : {p['close'].shape[1]} contrats éligibles au moins une fois, fin {end:%Y-%m-%d}"
     )
-    feats = build_features(p, mask)
-    ranks = {n: xs_rank(f, mask).astype("float32") for n, f in feats.items()}
-    idx = pd.DatetimeIndex(p["close"].index)
-    times = pd.DatetimeIndex(idx[(idx.hour % rebalance_h) == rebalance_h - 1])
-    X = model.stack(ranks, times)
-    keep = mask.loc[times].stack(future_stack=True).reindex(X.index).fillna(False).to_numpy(bool)
-    X = X[keep]
     folds = model.quarterly_folds(pd.Timestamp(first_test, tz="UTC"), end)
-    fe = portfolio.funding_events(idx, fund)
     costs = settings.load_costs().venues["binance_um"]
     cost_levels = {
         "maker": costs.maker_bp,
@@ -121,11 +178,7 @@ def run(
     }
     curves = {}
     for h in horizons:
-        # cible : rendement relatif net du funding, ajusté du risque (vol connue à t)
-        y_raw = forward_relative(p["close"], mask, h, fe)
-        y_adj = y_raw / (feats["vol_168h"] * float(np.sqrt(h)))
-        y = model.stack({"y": xs_rank(y_adj, mask)}, times)["y"].reindex(X.index)
-        y_ic = model.stack({"y": y_raw}, times)["y"].reindex(X.index)
+        y, y_ic = labels(ds, h)
         for name in models:
             n_smooth = max(1, h // rebalance_h)
             cfg = {
@@ -147,16 +200,7 @@ def run(
             try:
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
-                scores = portfolio.smooth(pred.unstack("symbol"), n_smooth)
-                at = pd.DatetimeIndex(scores.index)
-                target = portfolio.weights(
-                    scores,
-                    gross,
-                    vol=feats["vol_168h"].reindex(index=at, columns=scores.columns),
-                    beta=feats["beta_btc"].reindex(index=at, columns=scores.columns),
-                    cap=cap,
-                )
-                target = portfolio.apply_buffer(target, buffer)
+                target = target_and_weights(ds, pred, h, rebalance_h, gross, cap, buffer)
                 n_trials = trials.n_trials() + n_trials_extra
                 res: dict[str, Any] = {
                     "trial_id": tid,
