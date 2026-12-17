@@ -221,3 +221,17 @@ def test_risk_scale_past_only_and_halves_after_loss() -> None:
     assert (after[late] <= 0.5 * 1.5 + 1e-12).all()  # perte > 10 % : levier divisé par deux
     expected = 0.2 / (0.002 * np.sqrt(24 * 365))
     assert base.iloc[-1] == pytest.approx(min(max(expected, 0.25), 1.5), rel=0.15)
+
+
+def test_long_hedged_no_alt_short_and_beta_neutral() -> None:
+    from quant.xs.portfolio import long_hedged
+
+    idx = pd.date_range("2024-01-01", periods=2, freq="8h", tz="UTC")
+    cols = ["BTCUSDT", "ETHUSDT", "AUSDT", "BUSDT", "CUSDT"]
+    t = pd.DataFrame([[0.1, -0.2, 0.3, -0.4, 0.2]] * 2, idx, cols)
+    beta = pd.DataFrame([[1.0, 1.2, 1.5, 1.0, 0.8]] * 2, idx, cols)
+    w = long_hedged(t, beta, gross_long=1.0, cap=None)
+    assert (w[["AUSDT", "BUSDT", "CUSDT"]] >= 0).all().all()
+    assert w[["AUSDT", "CUSDT"]].sum(axis=1).iloc[0] == 1.0
+    assert ((w * beta).sum(axis=1).abs() < 1e-12).all()
+    assert (w[["BTCUSDT", "ETHUSDT"]] < 0).all().all()

@@ -145,6 +145,7 @@ def target_and_weights(
     funding_floor: float | None = None,
     min_short_age_h: int | None = None,
     neutralize: bool = False,
+    long_hedge: bool = False,
 ) -> pd.DataFrame:
     """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon).
     ``funding_floor`` (par heure) : aucun court sur un contrat dont le funding versé sur 72 h
@@ -172,6 +173,13 @@ def target_and_weights(
         beta=d.feats["beta_btc"].reindex(index=at, columns=scores.columns),
         cap=cap,
     )
+    if long_hedge:  # longs alts + couverture BTC/ETH (décision du 17/12/2026)
+        target = portfolio.long_hedged(
+            target,
+            d.feats["beta_btc"].reindex(index=at, columns=scores.columns),
+            gross / 2,
+            cap=cap,
+        )
     return portfolio.apply_buffer(target, buffer)
 
 
@@ -210,6 +218,7 @@ def run(
     min_short_age_h: int | None = None,
     neutralize: bool = False,
     vol_target: float | None = None,
+    long_hedge: bool = False,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
@@ -258,6 +267,7 @@ def run(
                 **({"min_short_age_h": min_short_age_h} if min_short_age_h is not None else {}),
                 **({"neutralize": "taille, volatilite"} if neutralize else {}),
                 **({"vol_target": vol_target, "dd_limit_30j": 0.10} if vol_target else {}),
+                **({"jambes": "longs alts, courts BTC/ETH"} if long_hedge else {}),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
             tid = trials.start(HYPOTHESIS, cfg, data_hash)
@@ -275,6 +285,7 @@ def run(
                     funding_floor,
                     min_short_age_h,
                     neutralize,
+                    long_hedge,
                 )
                 target = overlay(ds, target, vol_target)
                 n_trials = trials.n_trials() + n_trials_extra

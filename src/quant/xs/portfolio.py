@@ -202,3 +202,31 @@ def risk_scale(
     scale = (vol_target / v).clip(lo, hi).fillna(1.0)
     loss = run.reindex(at, method="ffill").fillna(0.0) < -dd_limit
     return scale.where(~loss, scale * 0.5)
+
+
+HEDGES = ("BTCUSDT", "ETHUSDT")
+
+
+def long_hedged(
+    target: pd.DataFrame,
+    beta: pd.DataFrame,
+    gross_long: float = 1.0,
+    hedges: tuple[str, ...] = HEDGES,
+    cap: float | None = 0.10,
+) -> pd.DataFrame:
+    """Jambe longue seule sur les alts (poids positifs, ramenés à ``gross_long``), bêta BTC
+    couvert par des courts sur ``hedges`` à parts égales du bêta. Aucun court sur une alt."""
+    alts = [c for c in target.columns if c not in hedges]
+    longs = target[alts].clip(lower=0.0)
+    tot = longs.sum(axis=1).replace(0.0, np.nan)
+    longs = longs.div(tot, axis=0).mul(gross_long).fillna(0.0)
+    if cap is not None:
+        longs = longs.clip(upper=cap)
+    b = beta.reindex(index=target.index, columns=target.columns)
+    exposure = (longs * b[alts].fillna(1.0)).sum(axis=1)
+    out = longs.reindex(columns=target.columns, fill_value=0.0)
+    present = [h for h in hedges if h in target.columns]
+    for hdg in present:
+        hb = b[hdg].fillna(1.0).clip(lower=0.2) if hdg in b else 1.0
+        out[hdg] = -exposure / len(present) / hb
+    return out

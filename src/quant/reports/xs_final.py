@@ -176,6 +176,7 @@ def _evaluate(
         dsg.get("funding_floor"),
         dsg.get("min_short_age_h"),
         bool(dsg.get("neutralize", False)),
+        bool(dsg.get("long_hedge", False)),
     )
     target = xm.overlay(ds, target, dsg.get("vol_target"))
     costs = settings.load_costs().venues["binance_um"]

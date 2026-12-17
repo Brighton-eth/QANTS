@@ -830,6 +830,9 @@ def xs_model_cmd(
     neutraliser: Annotated[
         bool, typer.Option("--neutraliser", help="Scores neutralisés de la taille et de la vol")
     ] = False,
+    longs_couverts: Annotated[
+        bool, typer.Option("--longs-couverts", help="Longs alts seulement, couverture BTC/ETH")
+    ] = False,
     cible_vol: Annotated[
         float | None, typer.Option(help="Cible de volatilité annuelle (surcouche de risque)")
     ] = None,
@@ -848,6 +851,7 @@ def xs_model_cmd(
         min_short_age_h=age_min_court,
         neutralize=neutraliser,
         vol_target=cible_vol,
+        long_hedge=longs_couverts,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
