@@ -5,6 +5,7 @@ description = "Système de trading quantitatif intraday (crypto et forex)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "ccxt>=4.5.97",
     "duckdb>=1.0",
     "hmmlearn>=0.3.3",
     "numpy>=2.0",

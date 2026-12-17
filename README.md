@@ -88,6 +88,23 @@ Mettre `venue: oanda` aux paires forex dans `config/instruments.yaml`, puis :
 Une requête par jour et par paire, mise en cache dans `data/raw/oanda/` : la commande peut être
 interrompue et relancée. Prix stocké : milieu (mid) ; colonne `spread` = ask − bid à la clôture.
 
+## Paper trading (compte démo Binance)
+
+Le paper trading passe par le **compte démo** des perpétuels Binance (`demo-fapi.binance.com`),
+avec de faux fonds. Aucun chemin du code n'atteint le marché réel.
+
+1. Sur binance.com, ouvrez **Demo Trading** (Futures) puis créez une clé API de démo.
+2. Ajoutez-la dans le fichier `.env` à la racine du dépôt, sur votre machine uniquement
+   (le fichier est ignoré par git ; ne la collez jamais dans une conversation) :
+
+```
+BINANCE_DEMO_API_KEY=...
+BINANCE_DEMO_API_SECRET=...
+```
+
+Chaque ordre passe par la couche de risque (`src/quant/risk/`) ; le coupe-circuit ferme tout
+si les données ou la connexion manquent, ou si une exécution s'écarte de plus de 0,5 %.
+
 ## Qualité
 
 ```bash
