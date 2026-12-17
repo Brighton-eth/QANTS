@@ -144,12 +144,21 @@ def target_and_weights(
     buffer: float,
     funding_floor: float | None = None,
     min_short_age_h: int | None = None,
+    neutralize: bool = False,
 ) -> pd.DataFrame:
     """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon).
     ``funding_floor`` (par heure) : aucun court sur un contrat dont le funding versé sur 72 h
     est inférieur au plancher (variante du 17/12/2026)."""
     scores = portfolio.smooth(pred.unstack("symbol"), max(1, h // rebalance_h))
     at = pd.DatetimeIndex(scores.index)
+    if neutralize:  # alpha hors taille et volatilité (chantier risque, 17/12/2026)
+        scores = portfolio.residualize(
+            scores,
+            [
+                d.feats["dollar_vol_720h"].reindex(index=at, columns=scores.columns),
+                d.feats["vol_168h"].reindex(index=at, columns=scores.columns).transform(np.log),
+            ],
+        )
     if funding_floor is not None:
         paid = funding_paid_per_hour(d.fe).reindex(index=at, columns=scores.columns)
         scores = no_short_where(scores, paid < funding_floor)
@@ -164,6 +173,16 @@ def target_and_weights(
         cap=cap,
     )
     return portfolio.apply_buffer(target, buffer)
+
+
+def overlay(d: Dataset, target: pd.DataFrame, vol_target: float | None) -> pd.DataFrame:
+    """Surcouche de risque : levier ajusté d'après le P&L passé de la stratégie de base."""
+    if vol_target is None:
+        return target
+    maker = settings.load_costs().venues["binance_um"].maker_bp
+    base = portfolio.simulate(target, d.p["close"], d.fe, maker)
+    k = portfolio.risk_scale(base["net"], pd.DatetimeIndex(target.index), vol_target)
+    return target.mul(k, axis=0)
 
 
 def labels(d: Dataset, h: int) -> tuple[pd.Series, pd.Series]:
@@ -189,6 +208,8 @@ def run(
     tag: str = "",
     funding_floor: float | None = None,
     min_short_age_h: int | None = None,
+    neutralize: bool = False,
+    vol_target: float | None = None,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
@@ -235,6 +256,8 @@ def run(
                 "buffer": buffer,
                 **({"funding_floor_h": funding_floor} if funding_floor is not None else {}),
                 **({"min_short_age_h": min_short_age_h} if min_short_age_h is not None else {}),
+                **({"neutralize": "taille, volatilite"} if neutralize else {}),
+                **({"vol_target": vol_target, "dd_limit_30j": 0.10} if vol_target else {}),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
             tid = trials.start(HYPOTHESIS, cfg, data_hash)
@@ -242,8 +265,18 @@ def run(
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
                 target = target_and_weights(
-                    ds, pred, h, rebalance_h, gross, cap, buffer, funding_floor, min_short_age_h
+                    ds,
+                    pred,
+                    h,
+                    rebalance_h,
+                    gross,
+                    cap,
+                    buffer,
+                    funding_floor,
+                    min_short_age_h,
+                    neutralize,
                 )
+                target = overlay(ds, target, vol_target)
                 n_trials = trials.n_trials() + n_trials_extra
                 res: dict[str, Any] = {
                     "trial_id": tid,

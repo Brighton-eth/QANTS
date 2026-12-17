@@ -1,0 +1,152 @@
+{
+  "end": "2025-12-07 00:00:00+00:00",
+  "n_symbols": 295,
+  "n_rows": 126570,
+  "features": [
+    "beta_btc",
+    "corr_btc",
+    "dollar_vol_720h",
+    "funding",
+    "funding_72h",
+    "funding_chg_24h",
+    "illiq_168h",
+    "max_168h",
+    "max_720h",
+    "min_168h",
+    "range_168h",
+    "range_24h",
+    "resid_12h",
+    "resid_168h",
+    "resid_1h",
+    "resid_24h",
+    "resid_336h",
+    "resid_4h",
+    "resid_72h",
+    "ret_12h",
+    "ret_168h",
+    "ret_1h",
+    "ret_24h",
+    "ret_336h",
+    "ret_4h",
+    "ret_72h",
+    "sharpe_168h",
+    "sharpe_24h",
+    "skew_168h",
+    "taker_buy_168h",
+    "taker_buy_24h",
+    "taker_buy_4h",
+    "trade_size_24h",
+    "vol_168h",
+    "vol_24h",
+    "vol_surge_24h",
+    "vol_surge_4h"
+  ],
+  "configs": {
+    "hgb_h24": {
+      "trial_id": "T-20261217-1a2f96e3",
+      "ic_mean": 0.09765755447952801,
+      "ic_t": 22.74788607851499,
+      "ic_by_year": {
+        "2023": 0.077,
+        "2024": 0.1031,
+        "2025": 0.114
+      },
+      "ic_by_fold": {
+        "2023T1": 0.0737,
+        "2023T2": 0.0872,
+        "2023T3": 0.0573,
+        "2023T4": 0.09,
+        "2024T1": 0.1468,
+        "2024T2": 0.0761,
+        "2024T3": 0.0561,
+        "2024T4": 0.1334,
+        "2025T1": 0.1058,
+        "2025T2": 0.1291,
+        "2025T3": 0.0921,
+        "2025T4": 0.1352
+      },
+      "maker": {
+        "cost_bp_side": 2.0,
+        "sharpe": 1.205,
+        "dsr": 0.36,
+        "ann_return": 0.2498,
+        "max_drawdown": 0.2154,
+        "sharpe_by_year": {
+          "2023": 0.76,
+          "2024": 1.97,
+          "2025": 0.92
+        },
+        "turnover_daily": 1.538,
+        "gross_ann": 0.3717,
+        "funding_ann": -0.0097,
+        "cost_ann": 0.1123
+      },
+      "taker": {
+        "cost_bp_side": 6.5,
+        "sharpe": -0.014,
+        "dsr": 0.007,
+        "ann_return": -0.003,
+        "max_drawdown": 0.2861,
+        "sharpe_by_year": {
+          "2023": -0.68,
+          "2024": 0.71,
+          "2025": -0.03
+        },
+        "turnover_daily": 1.538,
+        "gross_ann": 0.3717,
+        "funding_ann": -0.0097,
+        "cost_ann": 0.365
+      },
+      "stress": {
+        "cost_bp_side": 11.5,
+        "sharpe": -1.37,
+        "dsr": 0.0,
+        "ann_return": -0.2836,
+        "max_drawdown": 0.6058,
+        "sharpe_by_year": {
+          "2023": -2.29,
+          "2024": -0.7,
+          "2025": -1.09
+        },
+        "turnover_daily": 1.538,
+        "gross_ann": 0.3717,
+        "funding_ann": -0.0097,
+        "cost_ann": 0.6459
+      },
+      "limite": {
+        "cost_bp_side": 2.0,
+        "sharpe": 0.666,
+        "dsr": 0.102,
+        "ann_return": 0.138,
+        "max_drawdown": 0.2387,
+        "sharpe_by_year": {
+          "2023": 0.09,
+          "2024": 1.52,
+          "2025": 0.43
+        },
+        "turnover_daily": 1.538,
+        "gross_ann": 0.2644,
+        "funding_ann": -0.0097,
+        "cost_ann": 0.1168,
+        "fill_rate": 0.982
+      },
+      "limite_file": {
+        "cost_bp_side": 2.0,
+        "sharpe": 0.277,
+        "dsr": 0.026,
+        "ann_return": 0.0573,
+        "max_drawdown": 0.2683,
+        "sharpe_by_year": {
+          "2023": -0.29,
+          "2024": 1.11,
+          "2025": 0.06
+        },
+        "turnover_daily": 1.538,
+        "gross_ann": 0.188,
+        "funding_ann": -0.0097,
+        "cost_ann": 0.1211,
+        "fill_rate": 0.965
+      }
+    }
+  }
+}

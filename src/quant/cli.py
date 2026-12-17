@@ -827,6 +827,12 @@ def xs_model_cmd(
     age_min_court: Annotated[
         int | None, typer.Option(help="Pas de court sur un contrat coté depuis moins de N heures")
     ] = None,
+    neutraliser: Annotated[
+        bool, typer.Option("--neutraliser", help="Scores neutralisés de la taille et de la vol")
+    ] = False,
+    cible_vol: Annotated[
+        float | None, typer.Option(help="Cible de volatilité annuelle (surcouche de risque)")
+    ] = None,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -840,6 +846,8 @@ def xs_model_cmd(
         tag=etiquette,
         funding_floor=plancher_funding,
         min_short_age_h=age_min_court,
+        neutralize=neutraliser,
+        vol_target=cible_vol,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")

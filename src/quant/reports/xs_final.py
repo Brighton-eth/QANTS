@@ -40,6 +40,10 @@ VARIANTS: dict[str, dict[str, Any]] = {
     # 17/12/2026, même raison : pas de court sur un contrat coté depuis moins de 90 jours.
     # Recherche 2023-25 : Sharpe limite 2,02 (contre 2,24) : rejetée, gardée pour diagnostic.
     "age90": {**DESIGN, "min_short_age_h": 2160, "premier_mois": "2026-03"},
+    # 17/12/2026, chantier risque E1 : scores neutralisés (régression transversale) de la
+    # taille (volume 30 j) et de la volatilité 7 j. Recherche 2023-25 : Sharpe limite 2,37,
+    # perte max 14 %, funding −4 %/an (contre 2,24 / 25 % / −21 %).
+    "neutre": {**DESIGN, "neutralize": True, "premier_mois": "2026-03"},
 }
 
 
@@ -171,7 +175,9 @@ def _evaluate(
         float(dsg["buffer"]),
         dsg.get("funding_floor"),
         dsg.get("min_short_age_h"),
+        bool(dsg.get("neutralize", False)),
     )
+    target = xm.overlay(ds, target, dsg.get("vol_target"))
     costs = settings.load_costs().venues["binance_um"]
     taker = costs.taker_bp + costs.half_spread_bp + costs.slippage_bp
     p = ds.p

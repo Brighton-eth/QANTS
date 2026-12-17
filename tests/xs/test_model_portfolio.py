@@ -187,3 +187,37 @@ def test_listing_age_counts_listed_hours_only() -> None:
     age = listing_age_h(c)
     assert age["A"].tolist() == [1, 2, 3, 4, 5]
     assert age["B"].isna().iloc[:2].all() and age["B"].iloc[2:].tolist() == [1, 2, 3]
+
+
+def test_residualize_removes_factor() -> None:
+    from quant.xs.portfolio import residualize
+
+    rng = np.random.default_rng(1)
+    idx = pd.date_range("2024-01-01", periods=3, freq="8h", tz="UTC")
+    cols = [f"S{i}" for i in range(20)]
+    size = pd.DataFrame(rng.normal(size=(3, 20)), idx, cols)
+    noise = pd.DataFrame(rng.normal(size=(3, 20)), idx, cols)
+    out = residualize(2 * size + noise, [size])
+    for t in idx:
+        assert abs(np.corrcoef(out.loc[t], size.loc[t])[0, 1]) < 1e-9
+
+
+def test_risk_scale_past_only_and_halves_after_loss() -> None:
+    import pytest
+
+    from quant.xs.portfolio import risk_scale
+
+    idx = pd.date_range("2024-01-01", periods=2000, freq="1h", tz="UTC")
+    rng = np.random.default_rng(2)
+    net = pd.Series(rng.normal(0.0002, 0.002, len(idx)), idx)  # pas de perte
+    at = pd.DatetimeIndex(idx[::8])
+    base = risk_scale(net, at, 0.2)
+    fut = net.copy()
+    fut.iloc[1500:] = -0.05  # krach futur
+    after = risk_scale(fut, at, 0.2)
+    early = at[at < idx[1500]]
+    pd.testing.assert_series_equal(base[early], after[early])
+    late = at[at > idx[1600]]
+    assert (after[late] <= 0.5 * 1.5 + 1e-12).all()  # perte > 10 % : levier divisé par deux
+    expected = 0.2 / (0.002 * np.sqrt(24 * 365))
+    assert base.iloc[-1] == pytest.approx(min(max(expected, 0.25), 1.5), rel=0.15)
