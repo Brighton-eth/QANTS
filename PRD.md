@@ -8,6 +8,8 @@ Sawego Quant est un système de trading quantitatif intraday sur crypto et forex
 
 **Objectif produit.** Disposer d'ici 6 mois d'une chaîne complète capable de : télécharger et contrôler les données, tester des hypothèses sans biais, combiner les signaux retenus, dimensionner les positions sous contraintes de risque, trader en paper trading puis en réel avec un capital plafonné à 5 000 €.
 
+**Réorientation du 17 décembre 2026 (EPIC-10).** Après 15 hypothèses testées une par une sur BTC et ETH (une seule couvre les frais), la recherche passe à l'approche la plus proche de Medallion qui reste à notre portée : un panel de 30 à 50 perpétuels USDⓈ-M, des centaines de features faibles réunies dans un modèle unique, un horizon de 4 à 24 h et un portefeuille long/court neutre au marché, validé en walk-forward purgé sur tout l'historique. Les hypothèses isolées deviennent des features de ce modèle. Diagnostic : [Diagnostic et nouvelle approche](https://claude.ai/artifact/GykbacVTBnNH2UiwdXnNhy).
+
 **Ce qui existe déjà (phase 1, livrée le 16 décembre 2026)**
 
 | Élément | État | Emplacement |
@@ -69,6 +71,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 | FR-ING-04 | Normaliser tous les horodatages en UTC, début de barre, y compris le passage aux microsecondes de Binance en 2025 | Test unitaire sur un fichier de 2024 et un de 2025 |
 | FR-ING-05 | Mise à jour incrémentale quotidienne (archives journalières) | Commande `quant data update` ajoute le jour précédent |
 | FR-ING-06 | Flux temps réel par WebSocket pour le paper trading et le réel | Barres 1 min reconstruites identiques à l'archive sur 24 h testées |
+| FR-ING-07 | Panel de perpétuels USDⓈ-M : barres 1 h et funding pour un univers candidat large, y compris les contrats retirés de la cote (pas de biais du survivant) | Relancer la commande ne retélécharge rien ; un contrat retiré garde son historique jusqu'à sa dernière barre |
 
 ### M2 · Contrôle qualité
 
@@ -86,6 +89,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 | FR-FEAT-01 | Bibliothèque de features calculées uniquement avec le passé : rendements, volatilité EWMA, z-scores glissants, heure et jour encodés en Fourier, funding, écarts spot/perp, lead-lag BTC→ETH | Test de causalité : modifier les données après t ne change aucune feature à t |
 | FR-FEAT-02 | Barres dollar et différenciation fractionnaire en option | Test ADF : série stationnaire à 5 % pour le d choisi |
 | FR-FEAT-03 | Cache des features en Parquet, clé = hash de la définition | Changer un paramètre invalide le cache |
+| FR-FEAT-04 | Features du panel en coupe transversale : chaque feature est aussi rangée entre instruments à chaque heure (rang centré dans [-0,5 ; 0,5]) ; univers éligible calculé à t avec le seul passé (historique minimal, liquidité glissante) | Test de causalité sur le panel : modifier une barre après t ne change ni l'univers ni aucune feature à t |
 
 ### M4 · Régimes
 
@@ -124,6 +128,7 @@ Onze modules, chacun avec des exigences numérotées ; une exigence est terminé
 | FR-COMB-02 | Combinaison ridge, puis moyenne-variance avec shrinkage de Ledoit-Wolf | Poids réestimés en walk-forward, historique conservé |
 | FR-COMB-03 | Poids conditionnés au régime (mélange d'experts) | Option activable ; comparée à la version sans régime dans le rapport |
 | FR-COMB-04 | Contribution marginale de chaque signal (IC marginal hors échantillon) | Un signal à contribution négative est signalé |
+| FR-COMB-05 | Modèle unique sur panel : ridge puis arbres de gradient, entraînés sur toutes les paires (heure, instrument), cible = rendement futur relatif à la moyenne du panel ; walk-forward à fenêtre croissante, purge de l'horizon et embargo | Rapport : IC de rang par pli et par année, Sharpe net maker et taker d'un portefeuille neutre (rotation et funding inclus) ; chaque configuration compte comme un essai |
 
 ### M8 · Risque et dimensionnement
 
@@ -292,7 +297,7 @@ sawego-quant/
 
 ## Plan de livraison
 
-Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois et ne passe à l'épic suivant que lorsque le critère « terminé quand » de l'épic en cours est atteint.
+Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois et ne passe à l'épic suivant que lorsque le critère « terminé quand » de l'épic en cours est atteint.
 
 **EPIC-0 · Fondations (phase 1, semaine 1).** Terminé quand : `quant qa` reproduit les chiffres de la phase 1 depuis la nouvelle structure, intégration continue au vert.
 
@@ -362,6 +367,13 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-9.1 Page Avancement (EPIC, tâches, PR fusionnées), graphique prix/volume par instrument, export CSV `quant data export`
 - [x] T-9.2 Tableau de bord type « trading desk » : KPI, bougies, régime, chaîne de traitement, laboratoire, risque, coûts (données réelles uniquement)
+
+**EPIC-10 · Panel crypto et modèle unique (réorientation du 17/12/2026).** Passe devant EPIC-6 (T-6.2, T-6.4) et la suite d'EPIC-7, qui s'appliqueront au modèle du panel. Terminé quand : verdict chiffré sur la partie recherche (avant le bloc final) ; poursuite si IC de rang moyen hors échantillon ≥ 0,02 et Sharpe net maker ≥ 1, sinon arrêt de l'approche.
+
+- [ ] T-10.1 Panel de perpétuels : univers candidat, barres 1 h et funding (FR-ING-07)
+- [ ] T-10.2 Features en coupe transversale, univers éligible point-in-time, étiquettes relatives (FR-FEAT-04)
+- [ ] T-10.3 Modèle unique ridge puis arbres, walk-forward purgé, portefeuille neutre et rapport (FR-COMB-05)
+- [ ] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
 
 ## Fichier CLAUDE.md
 
