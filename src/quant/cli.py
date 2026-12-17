@@ -979,9 +979,7 @@ def xs_spot_cmd(
 
 @xs_app.command("moteur")
 def xs_engine_cmd(
-    nom: Annotated[
-        str, typer.Argument(help="tendance, carry ou portefeuille")
-    ],
+    nom: Annotated[str, typer.Argument(help="tendance, carry ou portefeuille")],
     essais_hors_registre: Annotated[
         int, typer.Option(help="Essais comptés ailleurs ajoutés au N du DSR")
     ] = 0,
