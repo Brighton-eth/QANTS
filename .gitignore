@@ -14,3 +14,4 @@ __pycache__/
 .coverage
 .env
 console/index.html
+data/paper/

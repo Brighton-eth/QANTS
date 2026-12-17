@@ -17,6 +17,7 @@ dependencies = [
     "scikit-learn>=1.4",
     "scipy>=1.11",
     "typer>=0.12",
+    "websockets>=17.4",
 ]
 
 [project.scripts]

@@ -35,6 +35,7 @@ class Router:
         targets: dict[str, float],
         prices: dict[str, float],
         stop_frac: float,
+        kind: Kind | None = None,
     ) -> None:
         if self.kill.tripped:
             self._log(now, "*", "coupe_circuit_actif", raison=self.kill.reason)
@@ -54,9 +55,10 @@ class Router:
             if d.paper and not self.simulated:
                 self._log(now, sym, "mode_paper", raison="ordre non envoyé au compte")
                 continue
-            limit = price if self.kind == "limit" else None
-            fill = self.broker.place(sym, delta, self.kind, expected=price, price=limit)
-            self._log(now, sym, "ordre", qty=round(delta, 8), kind=self.kind, prix=price)
+            k = kind or self.kind
+            limit = price if k == "limit" else None
+            fill = self.broker.place(sym, delta, k, expected=price, price=limit)
+            self._log(now, sym, "ordre", qty=round(delta, 8), kind=k, prix=price)
             if fill is not None:
                 self.on_fill(now, fill.symbol, fill.qty, fill.price, fill.expected)
 

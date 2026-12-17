@@ -722,3 +722,50 @@ def risk_simulate(
     )
     for e in out["evenements"]:
         typer.echo(f"  {e['ts'][:10]}  {e['event']}  {e.get('drawdown', '')}")
+
+
+paper_app = typer.Typer(help="Paper trading (EPIC-7) : compte démo Binance.", no_args_is_help=True)
+app.add_typer(paper_app, name="paper")
+
+
+@paper_app.command("replay")
+def paper_replay(
+    start: Annotated[str, typer.Option(help="premier jour, ex. 2024-03-01")],
+    end: Annotated[str, typer.Option(help="dernier jour, ex. 2024-03-31")],
+    symbol: Annotated[list[str] | None, typer.Option(help="défaut : BTCUSDT, ETHUSDT")] = None,
+) -> None:
+    """Rejoue l'historique dans la boucle de paper trading (simulateur, sans réseau)."""
+    from quant.execution import paper
+
+    syms = symbol or ["BTCUSDT", "ETHUSDT"]
+    trader, broker = paper.replay(syms, start, end)
+    entries = [e for e in trader.events if e["event"] == "cible" and e["cible"] != 0]
+    typer.echo(
+        f"{start} → {end} : {len(entries)} entrées, {len(broker.fills)} exécutions, "
+        f"capital {broker.equity():.2f} € (départ 1000 €)"
+    )
+
+
+@paper_app.command("run")
+def paper_run(
+    courtier: Annotated[str, typer.Option(help="demo (compte démo Binance) ou sim")] = "demo",
+    minutes: Annotated[int | None, typer.Option(help="durée ; défaut : sans fin")] = None,
+    symbol: Annotated[list[str] | None, typer.Option(help="défaut : BTCUSDT, ETHUSDT")] = None,
+) -> None:
+    """Paper trading en direct du signal de foule ; journal dans data/paper/."""
+    import asyncio
+
+    from quant.execution import broker as brk
+    from quant.execution import paper
+
+    syms = symbol or ["BTCUSDT", "ETHUSDT"]
+    if courtier == "demo":
+        try:
+            b: brk.Broker = brk.DemoBroker()
+        except brk.BrokerError as e:
+            typer.echo(str(e), err=True)
+            raise typer.Exit(1) from e
+    else:
+        b = brk.SimBroker(cash=1000.0)
+    trader = asyncio.run(paper.run_live(syms, b, simulated=courtier == "sim", minutes=minutes))
+    typer.echo(f"Arrêt : {len(trader.events)} événements journalisés dans data/paper/")

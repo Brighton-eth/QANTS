@@ -102,6 +102,17 @@ BINANCE_DEMO_API_KEY=...
 BINANCE_DEMO_API_SECRET=...
 ```
 
+Avant de lancer : `uv run quant data update` puis `uv run quant data metrics` (30 jours
+d'historique du signal de foule), puis :
+
+```
+uv run quant paper replay --start 2024-03-01 --end 2024-03-31   # rejeu hors ligne (simulateur)
+uv run quant paper run --courtier sim --minutes 60              # flux réel, ordres simulés
+uv run quant paper run --courtier demo                           # flux réel, compte démo
+```
+
+Le journal de chaque journée est écrit dans `data/paper/AAAA-MM-JJ.jsonl`.
+
 Chaque ordre passe par la couche de risque (`src/quant/risk/`) ; le coupe-circuit ferme tout
 si les données ou la connexion manquent, ou si une exécution s'écarte de plus de 0,5 %.
 
