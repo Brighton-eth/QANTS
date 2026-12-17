@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -159,3 +160,19 @@ def test_costs_and_risk_from_config() -> None:
     assert c["binance_um"]["maker_rt_bp"] == pytest.approx(4.0)
     r = console.risk_limits(settings.load_risk())
     assert r["max_leverage"] <= 3 and r["capital_cap_eur"] <= 5000
+
+
+def test_risk_simulations_summary_without_curves(tmp_path: Path) -> None:
+    rep = {
+        "hypothesis_id": "H-006",
+        "capital_eur": 1000.0,
+        "final_eur": 2168.15,
+        "final_sans_risque_eur": 2162.48,
+        "perte_max": 0.109,
+        "evenements": [{"ts": "2025-04-02T00:00:00+00:00", "event": "retour_paper"}],
+        "courbe": {"jour": ["2025-01-01"]},
+    }
+    (tmp_path / "H-006.json").write_text(json.dumps(rep))
+    out = console.risk_simulations(tmp_path)
+    assert out[0]["final_eur"] == 2168.15 and "courbe" not in out[0]
+    assert console.risk_simulations(tmp_path / "absent") == []

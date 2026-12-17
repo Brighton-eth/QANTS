@@ -269,6 +269,17 @@ def risk_limits(cfg: settings.RiskConfig) -> dict[str, Any]:
     }
 
 
+def risk_simulations(folder: Path | None = None) -> list[dict[str, Any]]:
+    """Résumés de quant risk simulate (data/reports/risk/), sans les courbes."""
+    d = folder or settings.REPORTS / "risk"
+    keys = ("hypothesis_id", "capital_eur", "final_eur", "final_sans_risque_eur", "perte_max")
+    out = []
+    for f in sorted(d.glob("*.json")) if d.exists() else []:
+        r = json.loads(f.read_text())
+        out.append({**{k: r[k] for k in keys}, "evenements": r["evenements"]})
+    return out
+
+
 def render(template: str, data: dict[str, Any]) -> str:
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
     if "/*DATA*/null" not in template:
@@ -294,6 +305,7 @@ def build() -> Path:
     data["hypotheses"] = hypotheses()
     data["lab"] = lab_pages()
     data["risk"] = risk_limits(settings.load_risk())
+    data["risk_sim"] = risk_simulations()
     data["trials"] = trials_summary()
     data["costs"] = costs_summary(settings.load_costs())
     data["prices"] = prices([(i.symbol, i.venue) for i in cfg.instruments])
