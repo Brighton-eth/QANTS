@@ -185,6 +185,12 @@ def prices(symbols: list[tuple[str, str]], root: Path | None = None) -> dict[str
     return out
 
 
+def keep_missing_prices(new: dict[str, Any], previous: dict[str, Any]) -> dict[str, Any]:
+    """Garde les prix publiés d'un instrument dont les barres manquent sur cette machine
+    (forex HistData présent seulement sur le PC de l'utilisateur, pas dans le cloud)."""
+    return {**{k: v for k, v in previous.items() if k not in new}, **new}
+
+
 def hypotheses(folder: Path | None = None) -> list[dict[str, Any]]:
     """Fiches du journal (FR-LAB-01) : résumé pour la console, fiche invalide signalée."""
     from quant.lab import journal
@@ -309,9 +315,12 @@ def build() -> Path:
     data["trials"] = trials_summary()
     data["costs"] = costs_summary(settings.load_costs())
     data["prices"] = prices([(i.symbol, i.venue) for i in cfg.instruments])
-    (rep / "console_data.json").write_text(
-        json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    )
+    dest = rep / "console_data.json"
+    if dest.exists():
+        old = json.loads(dest.read_text(encoding="utf-8")).get("prices") or {}
+        data["prices"] = keep_missing_prices(data["prices"], old)
+    dest.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     out = settings.CONSOLE / "index.html"
-    out.write_text(render((settings.CONSOLE / "console.template.html").read_text(), data))
+    template = (settings.CONSOLE / "console.template.html").read_text(encoding="utf-8")
+    out.write_text(render(template, data), encoding="utf-8")
     return out

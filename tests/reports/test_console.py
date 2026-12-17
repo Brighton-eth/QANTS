@@ -16,6 +16,16 @@ Q = {
 }
 
 
+def test_keep_missing_prices_keeps_forex_published_from_the_pc() -> None:
+    """Un rebuild sans barres forex (cloud) ne doit pas effacer les prix forex publiés."""
+    old = {"BTCUSDT": {"daily": "ancien"}, "EURUSD": {"daily": "pc"}}
+    new = {"BTCUSDT": {"daily": "neuf"}}
+    assert console.keep_missing_prices(new, old) == {
+        "BTCUSDT": {"daily": "neuf"},
+        "EURUSD": {"daily": "pc"},
+    }
+
+
 def test_console_data_pending_forex() -> None:
     d = console.console_data(
         Q,
