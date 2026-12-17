@@ -117,3 +117,16 @@ def test_extreme_rule_side() -> None:
     assert both.tolist() == [0, -1, 0, 1, 0, -1]
     assert backtest.extreme_rule(sig, 2.0, 5, side="long").tolist() == [0, 0, 0, 1, 0, 0]
     assert backtest.extreme_rule(sig, 2.0, 5, side="court").tolist() == [0, -1, 0, 0, 0, -1]
+
+
+def test_limit_orders_use_maker_cost(lab: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cost = CostModel("binance_um", 2.0, 5.0, 0.5, 1.0, funding=False)
+    _wire(monkeypatch, _fake(30, 4, revert=True), cost)
+    mkt = backtest.run("H-002", "ret_z:h=1,window=240", 2.0, 2, symbols=["BTCUSDT"])
+    lim = backtest.run(
+        "H-002", "ret_z:h=1,window=240", 2.0, 2, symbols=["BTCUSDT"], orders="limite"
+    )
+    m, li = mkt["instruments"]["BTCUSDT"], lim["instruments"]["BTCUSDT"]
+    assert m["cout_aller_retour_pb"] == 13.0 and li["cout_aller_retour_pb"] == 4.0
+    assert lim["config"]["ordres"] == "limite"
+    assert 0 < li["trades"] <= li["signaux"]  # des signaux ne sont jamais remplis
