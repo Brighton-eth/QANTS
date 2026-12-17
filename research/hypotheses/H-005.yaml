@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.4), à valider par le chercheur.
+id: H-005
+titre: Momentum intraday
+intuition: >
+  En crypto, l'effet court terme dominant observé jusqu'ici est la continuation, pas le
+  retour à la moyenne (au-delà de 2 sigma le prix continue, H-002 ; momentum journalier
+  du backtest v1). Un mouvement inhabituel sur 4 à 24 h, mesuré par rapport aux semaines
+  précédentes, se prolongerait assez longtemps pour couvrir les frais des perpétuels.
+famille: momentum
+instruments: [BTCUSDT, ETHUSDT]
+features: [ret_z_h240_w10080, ret_z_h480_w20160, ret_z_h1440_w43200]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 480}
+parametres: {seuil_entree_z: 2.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon
