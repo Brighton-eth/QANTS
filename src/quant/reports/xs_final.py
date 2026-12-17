@@ -37,6 +37,9 @@ VARIANTS: dict[str, dict[str, Any]] = {
     # pas de court si le funding versé sur 72 h < −0,005 %/h (≈ −0,04 %/8 h, 4 fois le taux
     # habituel en sens inverse). Seuil fixé avant tout test, jamais ajusté.
     "funding": {**DESIGN, "funding_floor": -5e-5, "premier_mois": "2026-03"},
+    # 17/12/2026, même raison : pas de court sur un contrat coté depuis moins de 90 jours.
+    # Recherche 2023-25 : Sharpe limite 2,02 (contre 2,24) : rejetée, gardée pour diagnostic.
+    "age90": {**DESIGN, "min_short_age_h": 2160, "premier_mois": "2026-03"},
 }
 
 
@@ -167,6 +170,7 @@ def _evaluate(
         float(dsg["cap"]),
         float(dsg["buffer"]),
         dsg.get("funding_floor"),
+        dsg.get("min_short_age_h"),
     )
     costs = settings.load_costs().venues["binance_um"]
     taker = costs.taker_bp + costs.half_spread_bp + costs.slippage_bp

@@ -122,6 +122,11 @@ def funding_paid_per_hour(fe: pd.DataFrame, window_h: int = FUNDING_WINDOW_H) ->
     return fe.rolling(window_h, min_periods=24).sum() / window_h
 
 
+def listing_age_h(close: pd.DataFrame) -> pd.DataFrame:
+    """Heures écoulées depuis la première barre cotée de chaque contrat (passé seulement)."""
+    return close.notna().cumsum().where(close.notna())
+
+
 def no_short_where(scores: pd.DataFrame, blocked: pd.DataFrame) -> pd.DataFrame:
     """Scores sous la médiane ramenés à la médiane là où ``blocked`` : rang neutre, pas de court."""
     med = scores.median(axis=1)
@@ -138,6 +143,7 @@ def target_and_weights(
     cap: float,
     buffer: float,
     funding_floor: float | None = None,
+    min_short_age_h: int | None = None,
 ) -> pd.DataFrame:
     """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon).
     ``funding_floor`` (par heure) : aucun court sur un contrat dont le funding versé sur 72 h
@@ -147,6 +153,9 @@ def target_and_weights(
     if funding_floor is not None:
         paid = funding_paid_per_hour(d.fe).reindex(index=at, columns=scores.columns)
         scores = no_short_where(scores, paid < funding_floor)
+    if min_short_age_h is not None:
+        age = listing_age_h(d.p["close"]).reindex(index=at, columns=scores.columns)
+        scores = no_short_where(scores, age < min_short_age_h)
     target = portfolio.weights(
         scores,
         gross,
@@ -179,6 +188,7 @@ def run(
     buffer: float = 0.0,
     tag: str = "",
     funding_floor: float | None = None,
+    min_short_age_h: int | None = None,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
@@ -224,6 +234,7 @@ def run(
                 "features": sorted(feats),
                 "buffer": buffer,
                 **({"funding_floor_h": funding_floor} if funding_floor is not None else {}),
+                **({"min_short_age_h": min_short_age_h} if min_short_age_h is not None else {}),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
             tid = trials.start(HYPOTHESIS, cfg, data_hash)
@@ -231,7 +242,7 @@ def run(
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
                 target = target_and_weights(
-                    ds, pred, h, rebalance_h, gross, cap, buffer, funding_floor
+                    ds, pred, h, rebalance_h, gross, cap, buffer, funding_floor, min_short_age_h
                 )
                 n_trials = trials.n_trials() + n_trials_extra
                 res: dict[str, Any] = {

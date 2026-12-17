@@ -824,6 +824,9 @@ def xs_model_cmd(
     plancher_funding: Annotated[
         float | None, typer.Option(help="Pas de court si funding versé 72 h < plancher (par h)")
     ] = None,
+    age_min_court: Annotated[
+        int | None, typer.Option(help="Pas de court sur un contrat coté depuis moins de N heures")
+    ] = None,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -836,6 +839,7 @@ def xs_model_cmd(
         buffer=tampon,
         tag=etiquette,
         funding_floor=plancher_funding,
+        min_short_age_h=age_min_court,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")

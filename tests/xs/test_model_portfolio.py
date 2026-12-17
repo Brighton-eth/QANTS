@@ -177,3 +177,13 @@ def test_funding_paid_per_hour_is_past_only() -> None:
     fut.iloc[150:, 0] = -0.5
     pd.testing.assert_frame_equal(base.iloc[:150], funding_paid_per_hour(fut).iloc[:150])
     assert base.iloc[100, 0] == pytest.approx(-0.001 * 9 / 72)
+
+
+def test_listing_age_counts_listed_hours_only() -> None:
+    from quant.reports.xs_model import listing_age_h
+
+    idx = pd.date_range("2024-01-01", periods=5, freq="1h", tz="UTC")
+    c = pd.DataFrame({"A": [1.0, 1, 1, 1, 1], "B": [np.nan, np.nan, 2.0, 2, 2]}, idx)
+    age = listing_age_h(c)
+    assert age["A"].tolist() == [1, 2, 3, 4, 5]
+    assert age["B"].isna().iloc[:2].all() and age["B"].iloc[2:].tolist() == [1, 2, 3]
