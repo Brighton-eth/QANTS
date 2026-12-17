@@ -140,6 +140,22 @@ def load_risk(path: Path | None = None) -> RiskConfig:
     return RiskConfig.model_validate(_load_yaml(path or CONFIG / "risk.yaml"))
 
 
+class MacroEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    ts: str
+    type: Literal["fomc", "cpi"]
+
+
+class MacroConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    events: list[MacroEvent]
+
+
+def load_macro(path: Path | None = None) -> MacroConfig:
+    """Calendrier des annonces macro programmées (heures UTC), connu à l'avance."""
+    return MacroConfig.model_validate(_load_yaml(path or CONFIG / "macro_events.yaml"))
+
+
 @lru_cache
 def instruments() -> InstrumentsConfig:
     return load_instruments()

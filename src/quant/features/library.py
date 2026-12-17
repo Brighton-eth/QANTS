@@ -104,3 +104,17 @@ def lead_ret(p: pd.DataFrame, h: int) -> pd.DataFrame:
     """Lead-lag : rendement passé du meneur (BTC) et écart avec celui de l'actif."""
     lr = _logret(p["lead_close"], h)
     return pd.DataFrame({"lead": lr, "gap": lr - _logret(p["close"], h)}, index=p.index)
+
+
+@feature("macro_drift", needs=("close", "macro_age"), window=30, days=10)
+def macro_drift(p: pd.DataFrame, window: int, days: int) -> pd.DataFrame:
+    """Mouvement des ``window`` premières minutes après une annonce macro, en z-score.
+
+    Défini seulement à la barre ``window`` minutes après l'annonce (NaN ailleurs) ;
+    normalisé par l'écart-type des rendements sur ``window`` minutes des ``days`` jours
+    précédents, mesuré avant l'annonce.
+    """
+    r = _logret(p["close"], window)
+    s = r.rolling(days * 1440, min_periods=days * 480).std().shift(window)
+    at = p["macro_age"] == window
+    return _frame((r / s).where(at))

@@ -32,6 +32,7 @@ def synthetic_panel(n: int = N, seed: int = 0) -> pd.DataFrame:
             "funding_rate": funding,
             "perp_close": close * np.exp(rng.normal(0, 2e-4, n)),
             "lead_close": lead,
+            "macro_age": (np.arange(n) % 700).astype("float64"),
         },
         index=idx,
     )

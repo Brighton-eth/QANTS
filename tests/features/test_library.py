@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from quant.data.panel import asof_funding
+from quant.data.panel import asof_funding, macro_age
 from quant.features import DEFAULT_SET, FeatureSpec, specs_hash
 from tests.causalite.test_features_causal import synthetic_panel
 
@@ -71,3 +71,19 @@ def test_asof_funding_uses_only_published_rates() -> None:
     )
     out = asof_funding(idx, f)
     assert np.isnan(out.iloc[0]) and out.iloc[1] == 1e-4 and out.iloc[2] == 3e-4
+
+
+def test_macro_age_counts_minutes_since_last_event() -> None:
+    ev = pd.DatetimeIndex(pd.to_datetime(["2024-01-01 13:30"], utc=True))
+    idx = pd.date_range("2024-01-01 13:29", periods=3, freq="1min", tz="UTC")
+    out = macro_age(idx, ev)
+    assert np.isnan(out.iloc[0]) and out.iloc[1] == 0 and out.iloc[2] == 1
+
+
+def test_macro_drift_only_at_window_after_event() -> None:
+    idx = pd.date_range("2024-01-01", periods=3000, freq="1min", tz="UTC")
+    rng = np.random.default_rng(3)
+    p = pd.DataFrame({"close": 100 * np.exp(np.cumsum(rng.normal(0, 1e-3, 3000)))}, index=idx)
+    p["macro_age"] = macro_age(idx, pd.DatetimeIndex([idx[2500]]))
+    out = FeatureSpec.of("macro_drift", window=30, days=1).compute(p).iloc[:, 0]
+    assert out.notna().sum() == 1 and np.isfinite(out.iloc[2530])
