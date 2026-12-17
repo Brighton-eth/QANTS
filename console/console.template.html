@@ -540,12 +540,12 @@ function renderLabo() {
  const BT = L.backtest_rapport;
  if (!BT) $('labBt').innerHTML = `<div class="chead"><div><h2>Backtest walk-forward</h2><p class="xs ter">Pas encore lancé</p></div></div><p class="xs"><code>uv run quant lab backtest ${esc(L.id)} --feature …</code></p>`;
  else {
-  const C = BT.courbe, O = BT.oos, cf = BT.config, n = C.net.length, W = 1000, H = 220, pl = 46, pr = 10, pt = 12, pb = 24;
+  const C = BT.courbe, O = BT.oos, cf = BT.config, n = C.net.length, W = 1000, H = 220, pl = 70, pr = 10, pt = 12, pb = 24;
   const all = C.net.concat(C.brut), mn = Math.min(0, ...all), mx = Math.max(0, ...all);
   const X = i => pl + i * (W - pl - pr) / Math.max(1, n - 1), Y = v => pt + (mx - v) / ((mx - mn) || 1) * (H - pt - pb);
   const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
   let first = C.oos.indexOf(1); const shade = first >= 0 ? `<rect x="${X(first)}" y="${pt}" width="${X(n - 1) - X(first)}" height="${H - pt - pb}" fill="var(--accent-soft)" opacity=".45"/><text x="${X(first) + 6}" y="${H - pb - 8}" fill="var(--txt3)" font-size="11">hors échantillon (plis de test)</text>` : '';
-  const ticks = [mn, 0, mx].filter((v, i, a) => a.indexOf(v) === i).map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--bord)"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--txt3)" font-size="11">${nf(v * 100, 0)} %</text>`).join('');
+  const ticks = [0, mn, mx].filter((v, i, a) => a.findIndex(w => Math.abs(Y(w) - Y(v)) < 16) === i).map(v => `<line x1="${pl}" x2="${W - pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--bord)"/><text x="${pl - 6}" y="${Y(v) + 4}" text-anchor="end" fill="var(--txt3)" font-size="11">${nf(v * 100, 0)} %</text>`).join('');
   const yrs = C.jour.map((d, i) => [d, i]).filter(([d], i, a) => i === 0 || d.slice(0, 4) !== a[i - 1][0].slice(0, 4)).map(([d, i]) => `<text x="${X(i)}" y="${H - 6}" fill="var(--txt3)" font-size="11">${d.slice(0, 4)}</text>`).join('');
   const per = Object.entries(BT.instruments).map(([s, r]) => `<tr><td><b>${esc(NAME[s] || s)}</b></td><td class="r num">${nf(r.trades)}</td><td class="r num">${nf(r.brut_par_trade_pb, 2)} pb</td><td class="r num">${nf(r.cout_aller_retour_pb, 1)} pb</td><td class="r num">${nf(r.net * 100, 0)} %</td></tr>`).join('');
   $('labBt').innerHTML = `<div class="chead"><div><h2>Backtest walk-forward, net de coûts</h2><p class="xs ter">${esc(cf.feature.name || '')} ${esc(JSON.stringify(cf.feature.params || {}))} · seuil ${nf(cf.seuil, 1)} · tenue ${cf.hold_min} min · ${esc(cf.direction)} · ${esc(VENUE[cf.venue] || cf.venue)}${cf.exclude_regime ? ' · hors ' + esc(cf.exclude_regime) : ''} · essai ${esc(BT.trial_id)}</p></div><span class="bdg ${O.sharpe_net > 0 ? 'b-s' : 'b-d'}">Sharpe net ${nf(O.sharpe_net, 2)}</span></div>
