@@ -173,7 +173,16 @@ class DemoBroker:
         """Envoie l'ordre ; ses exécutions remontent par ``poll_fills`` (même au marché)."""
         side = "buy" if qty > 0 else "sell"
         params = {"timeInForce": "GTX"} if kind == "limit" else {}  # GTX : maker seulement
-        o = self.ex.create_order(_market(symbol), kind, side, abs(qty), price, params)
+        mkt = _market(symbol)
+        amount: float = abs(qty)
+        if hasattr(self.ex, "amount_to_precision"):  # pas de quantité au-delà de la précision
+            self.ex.load_markets()
+            amount = float(self.ex.amount_to_precision(mkt, amount))
+            if price is not None:
+                price = float(self.ex.price_to_precision(mkt, price))
+        if amount <= 0:
+            return None
+        o = self.ex.create_order(mkt, kind, side, amount, price, params)
         self.expected[str(o.get("id"))] = expected
         self.watched.add(symbol)
         return None

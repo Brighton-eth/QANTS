@@ -375,7 +375,7 @@ Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois 
 - [x] T-10.3 Modèle unique ridge puis arbres, walk-forward purgé, portefeuille neutre et rapport (FR-COMB-05)
 - [x] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
 - [ ] T-10.5 Bloc final mois par mois (`quant xs final`), bilan après chaque mois
-- [ ] T-10.6 Paper trading du modèle panel sur le compte démo
+- [ ] T-10.6 Paper trading du modèle panel sur le compte démo : `quant xs train` (modèle figé sur les mois révélés), `quant xs decide` (à blanc), `quant xs paper --courtier demo` (décision à 00/08/16 h UTC, ordres limites GTX puis marché 55 min après, risque par contrat avec stop = volatilité 8 h, journal data/paper/xs-*.jsonl)
 
 ## Fichier CLAUDE.md
 

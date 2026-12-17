@@ -44,9 +44,14 @@ MODELS: dict[str, Callable[[], model.Regressor]] = {
 
 
 def load_panel(
-    top: int, end: pd.Timestamp
+    top: int,
+    end: pd.Timestamp,
+    bars: dict[str, pd.DataFrame] | None = None,
+    funding: dict[str, pd.DataFrame] | None = None,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, dict[str, pd.DataFrame]]:
-    bars = xs_data.read_bars()
+    """Panel large tronqué à ``end`` (exclu). Par défaut : archives locales (data/xs) ;
+    en direct, ``bars`` et ``funding`` viennent de l'API publique."""
+    bars = xs_data.read_bars() if bars is None else bars
     bars = {s: b[b["ts"] < end] for s, b in bars.items()}
     idx = pd.date_range(
         min(b["ts"].min() for b in bars.values() if len(b)), end, freq="1h", inclusive="left"
@@ -56,7 +61,8 @@ def load_panel(
     ever = mask.columns[mask.any()]
     p = {f: v[ever] for f, v in p.items()}
     mask = mask[ever]
-    fund = xs_data.read_funding(list(ever))
+    fund = xs_data.read_funding(list(ever)) if funding is None else funding
+    fund = {s: f for s, f in fund.items() if s in set(ever)}
     fund = {s: f[f["ts"] < end] for s, f in fund.items()}
     p["funding"] = asof_funding(idx, fund).reindex(columns=ever)
     return p, mask, fund
@@ -88,9 +94,15 @@ class Dataset:
     fe: pd.DataFrame
 
 
-def build_dataset(top: int, end: pd.Timestamp, rebalance_h: int = 8) -> Dataset:
+def build_dataset(
+    top: int,
+    end: pd.Timestamp,
+    rebalance_h: int = 8,
+    bars: dict[str, pd.DataFrame] | None = None,
+    funding: dict[str, pd.DataFrame] | None = None,
+) -> Dataset:
     """Panel tronqué à ``end`` (exclu), features rangées, lignes aux heures de décision."""
-    p, mask, fund = load_panel(top, end)
+    p, mask, fund = load_panel(top, end, bars, funding)
     feats = build_features(p, mask)
     ranks = {n: xs_rank(f, mask).astype("float32") for n, f in feats.items()}
     idx = pd.DatetimeIndex(p["close"].index)
