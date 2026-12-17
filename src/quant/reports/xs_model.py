@@ -85,6 +85,8 @@ def run(
     first_test: str = "2023-01-01",
     n_trials_extra: int = 0,
     cap: float = 0.10,
+    buffer: float = 0.0,
+    tag: str = "",
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
@@ -138,6 +140,8 @@ def run(
                 "gross": gross,
                 "first_test": first_test,
                 "features": sorted(feats),
+                "buffer": buffer,
+                "execution": "ideal + limite simulee (T-10.4)",
             }
             tid = trials.start(HYPOTHESIS, cfg, data_hash)
             try:
@@ -152,6 +156,7 @@ def run(
                     beta=feats["beta_btc"].reindex(index=at, columns=scores.columns),
                     cap=cap,
                 )
+                target = portfolio.apply_buffer(target, buffer)
                 n_trials = trials.n_trials() + n_trials_extra
                 res: dict[str, Any] = {
                     "trial_id": tid,
@@ -161,8 +166,23 @@ def run(
                     "ic_by_fold": _by(ic, "Q"),
                 }
                 start = pd.Timestamp(first_test, tz="UTC")
-                for lvl, c in cost_levels.items():
-                    sim = portfolio.simulate(target, p["close"], fe, c)
+                sims = {
+                    lvl: portfolio.simulate(target, p["close"], fe, c)
+                    for lvl, c in cost_levels.items()
+                }
+                for lvl, th in (("limite", 0.0), ("limite_file", 2.0)):
+                    sims[lvl] = portfolio.simulate_limit(
+                        target,
+                        p["close"],
+                        p["high"],
+                        p["low"],
+                        fe,
+                        cost_levels["maker"],
+                        cost_levels["taker"],
+                        through_bp=th,
+                    )
+                for lvl, sim in sims.items():
+                    c = cost_levels.get(lvl, cost_levels["maker"])
                     sim = sim[sim.index >= start]
                     d = daily(sim["net"])
                     rep = metrics.evaluate(d, 365, n_trials)
@@ -176,13 +196,18 @@ def run(
                         "turnover_daily": round(float(sim["turnover"].sum() / max(len(d), 1)), 3),
                         "gross_ann": round(float(daily(sim["gross"]).mean() * 365), 4),
                         "funding_ann": round(float(daily(sim["funding"]).mean() * 365), 4),
+                        "cost_ann": round(float(daily(sim["cost"]).mean() * 365), 4),
                     }
+                    if "filled" in sim:
+                        res[lvl]["fill_rate"] = round(
+                            float(sim["filled"].sum() / sim["turnover"].sum()), 3
+                        )
                     curves[f"{name}_h{h}_{lvl}"] = (1 + d).cumprod()
                 trials.finish(
                     tid,
                     "done",
-                    sharpe_net=res["maker"]["sharpe"],
-                    dsr=res["maker"]["dsr"],
+                    sharpe_net=res["limite"]["sharpe"],
+                    dsr=res["limite"]["dsr"],
                     n_trades=int(len(target)),
                 )
             except Exception:
@@ -191,11 +216,13 @@ def run(
             results["configs"][f"{name}_h{h}"] = res
             progress(
                 f"{name} h={h} : IC {res['ic_mean']:.4f} (t={res['ic_t']:.1f}), "
-                f"Sharpe net maker {res['maker']['sharpe']}, taker {res['taker']['sharpe']}"
+                f"Sharpe net maker idéal {res['maker']['sharpe']}, limite simulée "
+                f"{res['limite']['sharpe']} (remplis {res['limite']['fill_rate']:.0%}), "
+                f"taker {res['taker']['sharpe']}"
             )
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "rapport.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
-    pd.DataFrame(curves).to_csv(OUT / "courbes.csv")
+    (OUT / f"rapport{tag}.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    pd.DataFrame(curves).to_csv(OUT / f"courbes{tag}.csv")
     return results
 
 

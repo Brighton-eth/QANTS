@@ -95,3 +95,73 @@ def funding_events(index: pd.DatetimeIndex, funding: dict[str, pd.DataFrame]) ->
         s = f.assign(h=f["ts"].dt.floor("h")).groupby("h")["funding_rate"].sum()
         cols[sym] = s.reindex(index)
     return pd.DataFrame(cols, index=index)
+
+
+def apply_buffer(target: pd.DataFrame, band: float) -> pd.DataFrame:
+    """Zone morte : un poids n'est modifié que si l'écart à la position courante dépasse
+    ``band`` (fraction du capital). Moins de petits ordres, donc moins de frais."""
+    if band <= 0:
+        return target
+    out = target.copy()
+    prev = pd.Series(0.0, index=target.columns)
+    for t in target.index:
+        want = target.loc[t]
+        keep = (want - prev).abs() <= band
+        row = want.where(~keep, prev)
+        out.loc[t] = row
+        prev = row
+    return out
+
+
+def simulate_limit(
+    target: pd.DataFrame,
+    close: pd.DataFrame,
+    high: pd.DataFrame,
+    low: pd.DataFrame,
+    funding_events: pd.DataFrame,
+    maker_bp: float,
+    taker_bp: float,
+    through_bp: float = 0.0,
+    exec_lag_h: int = 1,
+) -> pd.DataFrame:
+    """Exécution par ordres limites (FR-BT-03), barres horaires.
+
+    Décision à la clôture de t ; à la clôture de t + 1, un ordre limite est posé au prix
+    de clôture P pour chaque écart de poids. Il vit pendant la barre suivante k et n'est
+    rempli que si le prix TRAVERSE P (achat : plus bas < P × (1 − through), vente : plus
+    haut > P × (1 + through)) : être au prix ne suffit pas (file d'attente). Rempli :
+    position dès la barre k, frais maker. Non rempli : ordre au marché à la clôture de k,
+    frais taker, et la barre k est manquée. Les ordres remplis sont ceux où le prix est
+    venu contre nous : la sélection adverse est donc dans le résultat.
+    """
+    idx = close.index
+    dec = target.reindex(idx).ffill().fillna(0.0).reindex(columns=close.columns, fill_value=0.0)
+    want = dec.shift(exec_lag_h + 1).fillna(0.0)
+    delta = want.diff().fillna(want)
+    ref = close.ffill().shift(1)
+    th = through_bp / 1e4
+    buy_fill = low < ref * (1 - th)
+    sell_fill = high > ref * (1 + th)
+    filled = ((delta > 0) & buy_fill) | ((delta < 0) & sell_fill)
+    missed = (delta != 0) & ~filled
+    pos = want - delta.where(missed, 0.0)
+    ret = close.ffill().pct_change(fill_method=None).fillna(0.0)
+    gross_pnl = (pos * ret).sum(axis=1)
+    abs_d = delta.abs()
+    cost = (
+        abs_d.where(filled, 0.0).sum(axis=1) * maker_bp
+        + abs_d.where(missed, 0.0).sum(axis=1) * taker_bp
+    ) / 1e4
+    fe = funding_events.reindex(index=idx, columns=close.columns).fillna(0.0)
+    funding = -(pos * fe).sum(axis=1)
+    out = pd.DataFrame(
+        {
+            "gross": gross_pnl,
+            "cost": cost,
+            "funding": funding,
+            "turnover": abs_d.sum(axis=1),
+            "filled": abs_d.where(filled, 0.0).sum(axis=1),
+        }
+    )
+    out["net"] = out["gross"] - out["cost"] + out["funding"]
+    return out

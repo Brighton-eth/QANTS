@@ -373,7 +373,7 @@ Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois 
 - [x] T-10.1 Panel de perpétuels : univers candidat, barres 1 h et funding (FR-ING-07)
 - [x] T-10.2 Features en coupe transversale, univers éligible point-in-time, étiquettes relatives (FR-FEAT-04)
 - [x] T-10.3 Modèle unique ridge puis arbres, walk-forward purgé, portefeuille neutre et rapport (FR-COMB-05)
-- [ ] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
+- [x] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
 
 ## Fichier CLAUDE.md
 

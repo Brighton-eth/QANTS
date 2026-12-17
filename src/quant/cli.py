@@ -817,9 +817,21 @@ def xs_model_cmd(
         int,
         typer.Option(help="Essais comptés ailleurs (registre du PC, explorations) ajoutés au N"),
     ] = 0,
+    modeles: Annotated[str, typer.Option(help="ridge,hgb")] = "ridge,hgb",
+    horizons: Annotated[str, typer.Option(help="Horizons en heures")] = "8,24",
+    tampon: Annotated[float, typer.Option(help="Zone morte des poids (fraction du capital)")] = 0.0,
+    etiquette: Annotated[str, typer.Option(help="Suffixe des fichiers du rapport")] = "",
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
 
-    xs_model.run(top=top, n_trials_extra=essais_hors_registre, progress=typer.echo)
-    typer.echo(f"Rapport : {xs_model.report_path()}")
+    xs_model.run(
+        top=top,
+        n_trials_extra=essais_hors_registre,
+        models=tuple(modeles.split(",")),
+        horizons=tuple(int(h) for h in horizons.split(",")),
+        buffer=tampon,
+        tag=etiquette,
+        progress=typer.echo,
+    )
+    typer.echo(f"Rapport : {xs_model.OUT}")
