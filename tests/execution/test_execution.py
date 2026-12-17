@@ -77,6 +77,8 @@ class FakeExchange:
         self.urls = {"api": {"fapiPublic": f"{host}/fapi/v1", "fapiPrivate": f"{host}/fapi/v1"}}
         self.calls: list[tuple[Any, ...]] = []
         self.pos = [{"contracts": 0.004, "side": "long", "info": {"symbol": "BTCUSDT"}}]
+        self.trades: list[dict[str, Any]] = []
+        self.n = 0
 
     def fetch_positions(self) -> list[dict[str, Any]]:
         return self.pos
@@ -86,7 +88,11 @@ class FakeExchange:
 
     def create_order(self, *args: Any) -> dict[str, Any]:
         self.calls.append(("create", *args))
-        return {"status": "closed", "average": 50_000.0, "price": None, "timestamp": 1736157600000}
+        self.n += 1
+        return {"id": f"o{self.n}", "status": "open"}
+
+    def fetch_my_trades(self, market: str, since: int) -> list[dict[str, Any]]:
+        return [t for t in self.trades if t["symbol"] == market]
 
     def cancel_all_orders(self, market: str) -> None:
         self.calls.append(("cancel", market))
@@ -101,8 +107,7 @@ def test_demo_broker_orders_and_close_all() -> None:
     ex = FakeExchange()
     b = DemoBroker(ex)
     assert b.positions() == {"BTCUSDT": 0.004} and b.equity() == 1000.0
-    f = b.place("BTCUSDT", -0.002, "limit", expected=50_000.0, price=50_000.0)
-    assert f is not None and f.price == 50_000.0
+    assert b.place("BTCUSDT", -0.002, "limit", expected=50_000.0, price=50_000.0) is None
     assert ex.calls[-1] == (
         "create",
         "BTC/USDT:USDT",
@@ -130,3 +135,53 @@ def test_demo_keys_from_dotenv(tmp_path: Path) -> None:
     assert load_demo_keys(tmp_path, env={}) == ("abc", "def")
     with pytest.raises(BrokerError):
         load_demo_keys(tmp_path / "vide", env={})
+
+
+def test_demo_fills_come_from_account_trades_once() -> None:
+    ex = FakeExchange()
+    b = DemoBroker(ex)
+    b.place("BTCUSDT", -0.002, "limit", expected=50_000.0, price=50_000.0)
+    assert b.poll_fills() == []
+    ex.trades.append(
+        {
+            "id": "t1",
+            "order": "o1",
+            "symbol": "BTC/USDT:USDT",
+            "side": "sell",
+            "amount": 0.002,
+            "price": 49_990.0,
+            "timestamp": 1736157600000,
+            "takerOrMaker": "maker",
+            "fee": {"cost": 0.02},
+        }
+    )
+    (f,) = b.poll_fills()
+    assert (f.qty, f.price, f.expected, f.maker, f.fee) == (-0.002, 49_990.0, 50_000.0, True, 0.02)
+    assert b.poll_fills() == []  # chaque exécution remontée une seule fois
+
+
+def test_router_tracks_fills_and_reconciles() -> None:
+    b, r, _ = setup()
+    r.rebalance(T0, {"BTCUSDT": 0.2}, {"BTCUSDT": 50_000.0}, stop_frac=0.02)
+    assert r.expected_qty["BTCUSDT"] == pytest.approx(b.positions()["BTCUSDT"])
+    assert r.reconcile(T0) is None and r.strikes == 0
+
+
+def test_two_reconcile_mismatches_trip_killswitch() -> None:
+    b, r, alerts = setup()
+    r.rebalance(T0, {"BTCUSDT": 0.2}, {"BTCUSDT": 50_000.0}, stop_frac=0.02)
+    r.expected_qty["BTCUSDT"] *= 2  # une exécution manquée
+    assert r.reconcile(T0) is not None and not r.kill.tripped
+    assert r.reconcile(T0 + pd.Timedelta("1min")) is not None
+    assert r.kill.tripped and "rapprochement" in (r.kill.reason or "") and b.positions() == {}
+    assert len(alerts) == 1
+
+
+def test_reconcile_strikes_reset_after_a_clean_check() -> None:
+    _, r, _ = setup()
+    r.rebalance(T0, {"BTCUSDT": 0.2}, {"BTCUSDT": 50_000.0}, stop_frac=0.02)
+    q = r.expected_qty["BTCUSDT"]
+    r.expected_qty["BTCUSDT"] = 2 * q
+    r.reconcile(T0)
+    r.expected_qty["BTCUSDT"] = q
+    assert r.reconcile(T0) is None and r.strikes == 0

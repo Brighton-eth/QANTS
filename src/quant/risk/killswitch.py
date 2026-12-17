@@ -60,6 +60,10 @@ class KillSwitch:
             self._trip(now, f"connexion perdue depuis {hb_age:.0f} s")
         return self.reason
 
+    def trip(self, now: pd.Timestamp, reason: str) -> None:
+        """Déclenchement externe (ex. écart de rapprochement)."""
+        self._trip(now, reason)
+
     def _trip(self, now: pd.Timestamp, reason: str) -> None:
         if self.tripped_at is not None:
             return

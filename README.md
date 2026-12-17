@@ -116,6 +116,19 @@ Le journal de chaque journée est écrit dans `data/paper/AAAA-MM-JJ.jsonl`.
 Chaque ordre passe par la couche de risque (`src/quant/risk/`) ; le coupe-circuit ferme tout
 si les données ou la connexion manquent, ou si une exécution s'écarte de plus de 0,5 %.
 
+Chaque minute, les exécutions du compte sont remontées et les positions attendues sont
+rapprochées des positions du compte : deux écarts de suite déclenchent le coupe-circuit.
+Au démarrage, les positions laissées par une session précédente sont fermées.
+
+```
+uv run quant paper report --jour 2026-12-17   # défaut : hier (UTC)
+```
+
+Le rapport (`data/reports/paper/AAAA-MM-JJ.json`) donne, par exécution et en moyenne : le
+glissement (pb, positif = coût), le markout à +1, +5 et +30 min (pb, positif = favorable),
+l'implementation shortfall par décision (exécuté et total, part non exécutée comprise), les
+frais, la part maker, les entrées abandonnées et les écarts de rapprochement.
+
 ## Qualité
 
 ```bash

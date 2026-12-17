@@ -2,7 +2,9 @@
 
 À chaque barre 1 min close : z-score de la foule (``LiveCrowd``) -> position cible
 (``ExtremeRule``, la règle du backtest) -> couche de risque -> courtier. Le coupe-circuit
-est vérifié chaque seconde en direct. Tout est journalisé en JSON lignes, rejouable.
+est vérifié chaque seconde en direct. Chaque minute, les exécutions du courtier sont
+remontées et les positions rapprochées (T-7.3). Tout est journalisé en JSON lignes, un
+fichier par jour, rejouable et lu par ``quant paper report``.
 """
 
 from __future__ import annotations
@@ -36,7 +38,7 @@ LIMIT_TTL = 5  # minutes : entrée abandonnée, sortie passée au marché (comme
 class PaperTrader:
     symbols: list[str]
     router: Router
-    journal_path: Path | None = None
+    journal_dir: Path | None = None
     crowd: dict[str, LiveCrowd] = field(default_factory=dict)
     rules: dict[str, ExtremeRule] = field(default_factory=dict)
     rets: dict[str, deque[float]] = field(default_factory=dict)
@@ -46,6 +48,7 @@ class PaperTrader:
     stops: dict[str, float] = field(default_factory=dict)
     pending: dict[str, pd.Timestamp] = field(default_factory=dict)
     events: list[dict[str, Any]] = field(default_factory=list)
+    checked: pd.Timestamp | None = None  # dernière minute rapprochée
 
     def __post_init__(self) -> None:
         for s in self.symbols:
@@ -55,11 +58,17 @@ class PaperTrader:
 
     def write(self, event: dict[str, Any]) -> None:
         self.events.append(event)
-        if self.journal_path is None:
+        if self.journal_dir is None:
             return
-        self.journal_path.parent.mkdir(parents=True, exist_ok=True)
-        with self.journal_path.open("a", encoding="utf-8") as f:
+        day = pd.Timestamp(event["ts"]).strftime("%Y-%m-%d")
+        self.journal_dir.mkdir(parents=True, exist_ok=True)
+        with (self.journal_dir / f"{day}.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(event, ensure_ascii=False, default=str) + "\n")
+
+    def flush_router(self, start: int) -> None:
+        """Recopie dans le journal les événements du routeur ajoutés depuis ``start``."""
+        for e in self.router.journal[start:]:
+            self.write(e)
 
     def stop_frac(self, symbol: str) -> float:
         """Distance au stop : 2 sigma du rendement sur 8 h (volatilité des dernières 24 h)."""
@@ -75,15 +84,16 @@ class PaperTrader:
         self.router.kill.on_data(now)
         if prev is not None:
             self.rets[bar.symbol].append(float(np.log(bar.close / prev.close)))
+        self.write({"ts": now, "event": "barre", "symbol": bar.symbol, "close": bar.close})
         broker = self.router.broker
         if isinstance(broker, SimBroker):
-            n = len(broker.fills)
-            broker.set_price(bar.symbol, bar.close, now)
-            for f in broker.fills[n:]:  # ordres limites remplis par ce prix
-                k = len(self.router.journal)
-                self.router.on_fill(now, f.symbol, f.qty, f.price, f.expected)
-                for e in self.router.journal[k:]:
-                    self.write(e)
+            broker.set_price(bar.symbol, bar.close, now)  # remplit les ordres limites croisés
+        k = len(self.router.journal)
+        self.router.sync(now)  # exécutions du courtier, y compris limites remplies
+        if self.checked != now:  # rapprochement une fois par minute (FR-EXE-03)
+            self.checked = now
+            self.router.reconcile(now)
+        self.flush_router(k)
         z = self.crowd[bar.symbol].update(bar.ts)
         pos = self.rules[bar.symbol].step(z)
         self._expire(bar, now)
@@ -98,12 +108,20 @@ class PaperTrader:
     def _send(
         self, bar: Bar, now: pd.Timestamp, target: float, stop: float, kind: str, z: float
     ) -> None:
-        self.write({"ts": now, "event": "cible", "symbol": bar.symbol, "z": z, "cible": target})
+        self.write(
+            {
+                "ts": now,
+                "event": "cible",
+                "symbol": bar.symbol,
+                "z": z,
+                "cible": target,
+                "prix": bar.close,  # prix de décision (implementation shortfall)
+            }
+        )
         n = len(self.router.journal)
         self.router.broker.cancel(bar.symbol)
         self.router.rebalance(now, {bar.symbol: target}, {bar.symbol: bar.close}, stop, kind)  # type: ignore[arg-type]
-        for e in self.router.journal[n:]:
-            self.write(e)
+        self.flush_router(n)
         self.targets[bar.symbol] = target
         if kind == "limit":
             self.pending[bar.symbol] = now
@@ -203,6 +221,21 @@ def warm_up(trader: PaperTrader, now: pd.Timestamp) -> None:
     trader.write({"ts": now, "event": "prechauffage", "symboles": trader.symbols})
 
 
+def flatten_leftovers(trader: PaperTrader, now: pd.Timestamp) -> None:
+    """Positions laissées par une session précédente : fermées au démarrage, pour que le
+    rapprochement parte d'un compte à plat (les fermetures remontent comme exécutions)."""
+    router = trader.router
+    left = router.broker.positions()
+    if not left:
+        return
+    router.expected_qty.update(left)
+    router.broker.close_all()
+    k = len(router.journal)
+    router.sync(now)
+    trader.write({"ts": now, "event": "fermeture_demarrage", "positions": left})
+    trader.flush_router(k)
+
+
 async def run_live(
     symbols: list[str], broker: Broker, simulated: bool, minutes: int | None = None
 ) -> PaperTrader:
@@ -210,12 +243,10 @@ async def run_live(
     from quant.execution import feed
 
     now = pd.Timestamp.now(tz="UTC")
-    day = now.strftime("%Y-%m-%d")
     trader = PaperTrader(
-        symbols,
-        make_router(broker, now, simulated),
-        journal_path=settings.DATA / "paper" / f"{day}.jsonl",
+        symbols, make_router(broker, now, simulated), journal_dir=settings.DATA / "paper"
     )
+    flatten_leftovers(trader, now)
     warm_up(trader, now)
     stop = asyncio.Event()
 

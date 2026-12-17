@@ -349,7 +349,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 - [x] T-7.1 Flux WebSocket et reconstruction des barres (FR-ING-06)
 - [x] T-7.2 Adaptateur ccxt sur le testnet Binance (FR-EXE-01, 02)
-- [ ] T-7.3 Réconciliation, markout, implementation shortfall (FR-EXE-03, 04)
+- [x] T-7.3 Réconciliation, markout, implementation shortfall (FR-EXE-03, 04)
 - [ ] T-7.4 Déploiement VPS, alertes, journaux rejouables (FR-OPS-02 à 04)
 - [ ] T-7.5 Cockpit avec P&L et consommation réelle des limites (FR-UI-02)
 

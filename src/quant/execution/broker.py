@@ -33,6 +33,7 @@ class Fill:
     expected: float  # prix attendu à la décision (markout, coupe-circuit)
     ts: pd.Timestamp
     maker: bool
+    fee: float = 0.0  # frais payés, en USDT
 
 
 class Broker(Protocol):
@@ -43,6 +44,7 @@ class Broker(Protocol):
     ) -> Fill | None: ...
     def close_all(self) -> None: ...
     def cancel(self, symbol: str) -> None: ...
+    def poll_fills(self) -> list[Fill]: ...
 
 
 # --- simulateur ---------------------------------------------------------------------------
@@ -58,6 +60,7 @@ class SimBroker:
     pos: dict[str, float] = field(default_factory=dict)
     pending: dict[str, tuple[float, float, float]] = field(default_factory=dict)
     fills: list[Fill] = field(default_factory=list)
+    polled: int = 0
     now: pd.Timestamp = field(default_factory=lambda: pd.Timestamp.now(tz="UTC"))
 
     def set_price(self, symbol: str, price: float, now: pd.Timestamp) -> None:
@@ -74,9 +77,14 @@ class SimBroker:
         self.pos[symbol] = self.pos.get(symbol, 0.0) + qty
         if abs(self.pos[symbol]) < 1e-12:
             del self.pos[symbol]
-        f = Fill(symbol, qty, price, expected, self.now, maker)
+        f = Fill(symbol, qty, price, expected, self.now, maker, fee)
         self.fills.append(f)
         return f
+
+    def poll_fills(self) -> list[Fill]:
+        """Exécutions pas encore remontées (marché immédiat ou limite traversée)."""
+        new, self.polled = self.fills[self.polled :], len(self.fills)
+        return new
 
     def positions(self) -> dict[str, float]:
         return dict(self.pos)
@@ -143,6 +151,10 @@ class DemoBroker:
         if not urls or any(DEMO_HOST not in u for u in urls):
             raise BrokerError("connexion refusée : seul le compte démo Binance est autorisé")
         self.ex = exchange
+        self.expected: dict[str, float] = {}  # prix attendu par identifiant d'ordre
+        self.watched: set[str] = set()
+        self.seen: set[str] = set()
+        self.since = int(pd.Timestamp.now(tz="UTC").value // 1_000_000)
 
     def positions(self) -> dict[str, float]:
         out: dict[str, float] = {}
@@ -158,19 +170,38 @@ class DemoBroker:
     def place(
         self, symbol: str, qty: float, kind: Kind, expected: float, price: float | None = None
     ) -> Fill | None:
+        """Envoie l'ordre ; ses exécutions remontent par ``poll_fills`` (même au marché)."""
         side = "buy" if qty > 0 else "sell"
         params = {"timeInForce": "GTX"} if kind == "limit" else {}  # GTX : maker seulement
         o = self.ex.create_order(_market(symbol), kind, side, abs(qty), price, params)
-        if o.get("status") != "closed":
-            return None
-        return Fill(
-            symbol,
-            qty,
-            float(o["average"] or o["price"]),
-            expected,
-            pd.Timestamp(o["timestamp"], unit="ms", tz="UTC"),
-            maker=kind == "limit",
-        )
+        self.expected[str(o.get("id"))] = expected
+        self.watched.add(symbol)
+        return None
+
+    def poll_fills(self) -> list[Fill]:
+        """Exécutions du compte démo depuis le démarrage, chacune remontée une fois."""
+        out: list[Fill] = []
+        for sym in sorted(self.watched):
+            for t in self.ex.fetch_my_trades(_market(sym), self.since):
+                tid = str(t["id"])
+                if tid in self.seen:
+                    continue
+                self.seen.add(tid)
+                sign = 1.0 if t["side"] == "buy" else -1.0
+                price = float(t["price"])
+                fee = float((t.get("fee") or {}).get("cost") or 0.0)
+                out.append(
+                    Fill(
+                        sym,
+                        sign * float(t["amount"]),
+                        price,
+                        self.expected.get(str(t.get("order")), price),
+                        pd.Timestamp(int(t["timestamp"]), unit="ms", tz="UTC"),
+                        t.get("takerOrMaker") == "maker",
+                        fee,
+                    )
+                )
+        return out
 
     def cancel(self, symbol: str) -> None:
         self.ex.cancel_all_orders(_market(symbol))
@@ -179,4 +210,8 @@ class DemoBroker:
         for sym, qty in self.positions().items():
             self.ex.cancel_all_orders(_market(sym))
             side = "sell" if qty > 0 else "buy"
-            self.ex.create_order(_market(sym), "market", side, abs(qty), None, {"reduceOnly": True})
+            o = self.ex.create_order(
+                _market(sym), "market", side, abs(qty), None, {"reduceOnly": True}
+            )
+            self.expected[str(o.get("id"))] = float("nan")
+            self.watched.add(sym)

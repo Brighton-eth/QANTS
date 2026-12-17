@@ -769,3 +769,26 @@ def paper_run(
         b = brk.SimBroker(cash=1000.0)
     trader = asyncio.run(paper.run_live(syms, b, simulated=courtier == "sim", minutes=minutes))
     typer.echo(f"Arrêt : {len(trader.events)} événements journalisés dans data/paper/")
+
+
+@paper_app.command("report")
+def paper_report(
+    jour: Annotated[
+        str | None, typer.Option(help="jour UTC, ex. 2026-12-17 ; défaut : hier")
+    ] = None,
+) -> None:
+    """Qualité d'exécution d'une journée : glissement, markout, implementation shortfall."""
+    import pandas as pd
+
+    from quant import settings
+    from quant.execution import report
+
+    day = jour or (pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=1)).strftime("%Y-%m-%d")
+    rep = report.build(day, settings.DATA / "paper", settings.DATA / "reports" / "paper")
+    if not rep["executions"] and not rep["decisions"]:
+        typer.echo(f"{day} : aucun événement dans data/paper/{day}.jsonl")
+        return
+    for k, v in rep.items():
+        if k not in ("jour", "detail"):
+            typer.echo(f"{k:24} {v}")
+    typer.echo(f"Rapport : data/reports/paper/{day}.json")
