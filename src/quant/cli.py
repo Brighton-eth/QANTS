@@ -792,3 +792,34 @@ def paper_report(
         if k not in ("jour", "detail"):
             typer.echo(f"{k:24} {v}")
     typer.echo(f"Rapport : data/reports/paper/{day}.json")
+
+
+xs_app = typer.Typer(help="Panel de perpétuels et modèle unique (EPIC-10).", no_args_is_help=True)
+app.add_typer(xs_app, name="xs")
+
+
+@xs_app.command("data")
+def xs_data_cmd(
+    symbols: Annotated[str, typer.Option(help="Liste séparée par des virgules ; vide = tous")] = "",
+    workers: Annotated[int, typer.Option(help="Téléchargements en parallèle")] = 8,
+) -> None:
+    """Barres 1 h et funding de tous les perpétuels USDT, contrats retirés compris (FR-ING-07)."""
+    from quant.data import xs
+
+    done = xs.ingest([s for s in symbols.split(",") if s] or None, workers=workers)
+    typer.echo(f"{len(done)} contrats avec des barres")
+
+
+@xs_app.command("model")
+def xs_model_cmd(
+    top: Annotated[int, typer.Option(help="Taille de l'univers (liquidité glissante 30 j)")] = 50,
+    essais_hors_registre: Annotated[
+        int,
+        typer.Option(help="Essais comptés ailleurs (registre du PC, explorations) ajoutés au N"),
+    ] = 0,
+) -> None:
+    """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
+    from quant.reports import xs_model
+
+    xs_model.run(top=top, n_trials_extra=essais_hors_registre, progress=typer.echo)
+    typer.echo(f"Rapport : {xs_model.report_path()}")

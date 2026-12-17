@@ -1,0 +1,203 @@
+"""Rapport du modèle unique sur panel (T-10.3) : chargement, walk-forward, portefeuille.
+
+Toute la chaîne tourne sur la partie recherche : les données sont tronquées au début du
+bloc final AVANT tout calcul, donc aucune étiquette ne peut lire le bloc final (règle 6).
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.linear_model import Ridge
+
+from quant import settings
+from quant.data import xs as xs_data
+from quant.lab import metrics, trials
+from quant.lab.split import final_block_start
+from quant.labels.xs import forward_relative
+from quant.xs import model, portfolio
+from quant.xs.features import asof_funding, build_features, xs_rank
+from quant.xs.universe import eligible
+
+OUT = settings.REPORTS / "xs"
+FIELDS = ("close", "high", "low", "quote_volume", "volume", "taker_buy_base", "trades")
+HYPOTHESIS = "H-017"
+
+MODELS: dict[str, Callable[[], model.Regressor]] = {
+    "ridge": lambda: Ridge(alpha=10.0),
+    "hgb": lambda: HistGradientBoostingRegressor(
+        max_iter=200,
+        learning_rate=0.05,
+        max_leaf_nodes=31,
+        min_samples_leaf=2000,
+        l2_regularization=1.0,
+        random_state=7,
+    ),
+}
+
+
+def load_panel(
+    top: int, end: pd.Timestamp
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, dict[str, pd.DataFrame]]:
+    bars = xs_data.read_bars()
+    bars = {s: b[b["ts"] < end] for s, b in bars.items()}
+    idx = pd.date_range(
+        min(b["ts"].min() for b in bars.values() if len(b)), end, freq="1h", inclusive="left"
+    )
+    p = {f: xs_data.wide(bars, f).reindex(idx).astype("float32") for f in FIELDS}
+    mask = eligible(p["close"], p["quote_volume"], top=top)
+    ever = mask.columns[mask.any()]
+    p = {f: v[ever] for f, v in p.items()}
+    mask = mask[ever]
+    fund = xs_data.read_funding(list(ever))
+    fund = {s: f[f["ts"] < end] for s, f in fund.items()}
+    p["funding"] = asof_funding(idx, fund).reindex(columns=ever)
+    return p, mask, fund
+
+
+def _by(s: pd.Series, freq: str) -> dict[str, float]:
+    i = pd.DatetimeIndex(s.index)
+    key = i.year.astype(str) if freq == "Y" else i.year.astype(str) + "T" + i.quarter.astype(str)
+    return {str(k): round(float(v), 4) for k, v in s.groupby(key).mean().items()}
+
+
+def _sharpe_by_year(d: pd.Series) -> dict[str, float]:
+    years = pd.DatetimeIndex(d.index).year
+    return {str(k): round(float(v.mean() / v.std() * np.sqrt(365)), 2) for k, v in d.groupby(years)}
+
+
+def daily(r: pd.Series) -> pd.Series:
+    return (1 + r).groupby(pd.DatetimeIndex(r.index).floor("D")).prod() - 1
+
+
+def run(
+    top: int = 50,
+    horizons: tuple[int, ...] = (8, 24),
+    models: tuple[str, ...] = ("ridge", "hgb"),
+    rebalance_h: int = 8,
+    gross: float = 2.0,
+    first_test: str = "2023-01-01",
+    n_trials_extra: int = 0,
+    cap: float = 0.10,
+    progress: Callable[[str], None] = print,
+) -> dict[str, Any]:
+    end = final_block_start()
+    p, mask, fund = load_panel(top, end)
+    progress(
+        f"panel : {p['close'].shape[1]} contrats éligibles au moins une fois, fin {end:%Y-%m-%d}"
+    )
+    feats = build_features(p, mask)
+    ranks = {n: xs_rank(f, mask).astype("float32") for n, f in feats.items()}
+    idx = pd.DatetimeIndex(p["close"].index)
+    times = pd.DatetimeIndex(idx[(idx.hour % rebalance_h) == rebalance_h - 1])
+    X = model.stack(ranks, times)
+    keep = mask.loc[times].stack(future_stack=True).reindex(X.index).fillna(False).to_numpy(bool)
+    X = X[keep]
+    folds = model.quarterly_folds(pd.Timestamp(first_test, tz="UTC"), end)
+    fe = portfolio.funding_events(idx, fund)
+    costs = settings.load_costs().venues["binance_um"]
+    cost_levels = {
+        "maker": costs.maker_bp,
+        "taker": costs.taker_bp + costs.half_spread_bp + costs.slippage_bp,
+        "stress": costs.taker_bp + costs.half_spread_bp + costs.slippage_bp + 5.0,
+    }
+    data_hash = trials.config_hash(
+        {"symbols": list(p["close"].columns), "end": str(end), "n": len(idx)}
+    )
+    results: dict[str, Any] = {
+        "end": str(end),
+        "n_symbols": int(p["close"].shape[1]),
+        "n_rows": int(len(X)),
+        "features": sorted(feats),
+        "configs": {},
+    }
+    curves = {}
+    for h in horizons:
+        # cible : rendement relatif net du funding, ajusté du risque (vol connue à t)
+        y_raw = forward_relative(p["close"], mask, h, fe)
+        y_adj = y_raw / (feats["vol_168h"] * float(np.sqrt(h)))
+        y = model.stack({"y": xs_rank(y_adj, mask)}, times)["y"].reindex(X.index)
+        y_ic = model.stack({"y": y_raw}, times)["y"].reindex(X.index)
+        for name in models:
+            n_smooth = max(1, h // rebalance_h)
+            cfg = {
+                "model": name,
+                "target": "relatif_net_funding_ajuste_vol",
+                "smooth": n_smooth,
+                "cap": cap,
+                "weights": "rang/vol, neutre somme et beta BTC",
+                "horizon_h": h,
+                "top": top,
+                "rebalance_h": rebalance_h,
+                "gross": gross,
+                "first_test": first_test,
+                "features": sorted(feats),
+            }
+            tid = trials.start(HYPOTHESIS, cfg, data_hash)
+            try:
+                pred = model.walk_forward(X, y, folds, h, MODELS[name])
+                ic = model.rank_ic(pred, y_ic)
+                scores = portfolio.smooth(pred.unstack("symbol"), n_smooth)
+                at = pd.DatetimeIndex(scores.index)
+                target = portfolio.weights(
+                    scores,
+                    gross,
+                    vol=feats["vol_168h"].reindex(index=at, columns=scores.columns),
+                    beta=feats["beta_btc"].reindex(index=at, columns=scores.columns),
+                    cap=cap,
+                )
+                n_trials = trials.n_trials() + n_trials_extra
+                res: dict[str, Any] = {
+                    "trial_id": tid,
+                    "ic_mean": float(ic.mean()),
+                    "ic_t": float(ic.mean() / ic.std() * np.sqrt(len(ic))),
+                    "ic_by_year": _by(ic, "Y"),
+                    "ic_by_fold": _by(ic, "Q"),
+                }
+                start = pd.Timestamp(first_test, tz="UTC")
+                for lvl, c in cost_levels.items():
+                    sim = portfolio.simulate(target, p["close"], fe, c)
+                    sim = sim[sim.index >= start]
+                    d = daily(sim["net"])
+                    rep = metrics.evaluate(d, 365, n_trials)
+                    res[lvl] = {
+                        "cost_bp_side": c,
+                        "sharpe": round(rep.sharpe_annual, 3),
+                        "dsr": round(rep.dsr, 3),
+                        "ann_return": round(float(d.mean() * 365), 4),
+                        "max_drawdown": round(rep.max_drawdown, 4),
+                        "sharpe_by_year": _sharpe_by_year(d),
+                        "turnover_daily": round(float(sim["turnover"].sum() / max(len(d), 1)), 3),
+                        "gross_ann": round(float(daily(sim["gross"]).mean() * 365), 4),
+                        "funding_ann": round(float(daily(sim["funding"]).mean() * 365), 4),
+                    }
+                    curves[f"{name}_h{h}_{lvl}"] = (1 + d).cumprod()
+                trials.finish(
+                    tid,
+                    "done",
+                    sharpe_net=res["maker"]["sharpe"],
+                    dsr=res["maker"]["dsr"],
+                    n_trades=int(len(target)),
+                )
+            except Exception:
+                trials.finish(tid, "failed")
+                raise
+            results["configs"][f"{name}_h{h}"] = res
+            progress(
+                f"{name} h={h} : IC {res['ic_mean']:.4f} (t={res['ic_t']:.1f}), "
+                f"Sharpe net maker {res['maker']['sharpe']}, taker {res['taker']['sharpe']}"
+            )
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "rapport.json").write_text(json.dumps(results, indent=2, ensure_ascii=False))
+    pd.DataFrame(curves).to_csv(OUT / "courbes.csv")
+    return results
+
+
+def report_path() -> Path:
+    return OUT / "rapport.json"
