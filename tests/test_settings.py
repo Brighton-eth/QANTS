@@ -72,3 +72,10 @@ def test_forex_requires_price_factor() -> None:
 def test_negative_cost_rejected() -> None:
     with pytest.raises(ValidationError):
         settings.VenueCosts(maker_bp=-1, taker_bp=1, half_spread_bp=0, slippage_bp=0, funding=False)
+
+
+def test_macro_calendar_is_valid_and_sorted() -> None:
+    ev = settings.load_macro().events
+    ts = [e.ts for e in ev]
+    assert len(ev) >= 79 and ts == sorted(ts)
+    assert {e.type for e in ev} == {"fomc", "cpi"}

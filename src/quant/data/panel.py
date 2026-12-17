@@ -2,15 +2,17 @@
 
 Colonnes : close, high, low, volume (spot) ; funding_rate (dernier taux publié à t) ;
 perp_close (perpétuel) ; ls_accounts, ls_top_positions, oi, oi_usd, taker_ratio
-(positionnement 5 min, connu 5 min après l'instantané) ; lead_close (BTCUSDT pour les
-autres cryptos). Les colonnes dont la source manque sont absentes. Index : ts, grille
-minute alignée sur le spot.
+(positionnement 5 min, connu 5 min après l'instantané) ; macro_age (minutes depuis la
+dernière annonce FOMC ou CPI programmée) ; lead_close (BTCUSDT pour les autres cryptos).
+Les colonnes dont la source manque sont absentes. Index : ts, grille minute alignée sur
+le spot.
 """
 
 from __future__ import annotations
 
 import pandas as pd
 
+from quant import settings
 from quant.data import store
 
 LEAD = "BTCUSDT"
@@ -22,6 +24,18 @@ def asof_funding(index: pd.DatetimeIndex, funding: pd.DataFrame) -> pd.Series:
     left = pd.DataFrame({"ts": index})
     out = pd.merge_asof(left, f[["ts", "funding_rate"]], on="ts", direction="backward")
     return pd.Series(out["funding_rate"].to_numpy(), index=index, name="funding_rate")
+
+
+def macro_age(index: pd.DatetimeIndex, events: pd.DatetimeIndex) -> pd.Series:
+    """Minutes écoulées depuis la dernière annonce programmée (NaN avant la première).
+
+    Le calendrier est publié à l'avance : l'utiliser à t ne lit pas le futur.
+    """
+    ev = pd.DataFrame({"ev": events.sort_values()}).assign(ts=lambda d: d["ev"])
+    left = pd.DataFrame({"ts": index})
+    out = pd.merge_asof(left, ev, on="ts", direction="backward")
+    age = (out["ts"] - out["ev"]).dt.total_seconds() / 60
+    return pd.Series(age.to_numpy(), index=index, name="macro_age")
 
 
 METRICS_DELAY = pd.Timedelta("5min")
@@ -51,6 +65,8 @@ def build_panel(
     if store.has_bars(symbol, venue="binance_um"):
         perp = store.read_bars(symbol, ["ts", "close"], "binance_um", start, end).set_index("ts")
         panel["perp_close"] = perp["close"].reindex(idx)
+    events = pd.DatetimeIndex(pd.to_datetime([e.ts for e in settings.load_macro().events]))
+    panel["macro_age"] = macro_age(idx, events)
     if store.has_metrics(symbol):
         panel[list(METRICS)] = asof_metrics(idx, store.read_metrics(symbol)).to_numpy()
     if lead and lead != symbol and store.has_bars(lead):

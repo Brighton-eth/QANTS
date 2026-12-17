@@ -1,0 +1,17 @@
+# Brouillon rédigé par Claude (T-5.4), à valider par le chercheur.
+id: H-007
+titre: Dérive après les annonces macro
+intuition: >
+  Les publications du CPI américain (08:30 New York) et les décisions du FOMC (14:00)
+  déplacent la crypto. Le sens des 30 premières minutes après l'annonce refléterait une
+  information que le marché met plusieurs heures à absorber : on suit ce sens pendant 4 h.
+  Calendrier : config/macro_events.yaml (79 annonces 2022-2025, connues à l'avance).
+famille: macro
+instruments: [BTCUSDT, ETHUSDT]
+features: [macro_drift_w30]
+etiquette: {type: triple_barriere, k_sigma: 2.0, horizon_min: 240}
+parametres: {seuil_entree_z: 0.0, venue: binance_um}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude (brouillon)
+cree_le: 2026-12-17
+statut: brouillon
