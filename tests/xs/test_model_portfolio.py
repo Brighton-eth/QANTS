@@ -111,3 +111,42 @@ def test_label_net_of_funding() -> None:
     fe = pd.DataFrame({"A": [0, 0, 0.01, 0, 0, 0.0]}, idx)  # payé pendant la barre 2
     y = forward_relative(close, mask, 2, fe)
     assert np.isclose(y["A"].iloc[0], -0.005) and np.isclose(y["A"].iloc[1], 0.0)
+
+
+def _bars() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DatetimeIndex]:
+    idx = pd.date_range("2024-01-01", periods=6, freq="1h", tz="UTC")
+    close = pd.DataFrame({"A": [100, 100, 100, 110, 110, 110.0]}, idx)
+    return close, close * 1.001, close * 0.999, idx
+
+
+def test_limit_filled_when_price_trades_through() -> None:
+    from quant.xs.portfolio import simulate_limit
+
+    close, high, low, idx = _bars()
+    low.iloc[2, 0] = 99.0  # la barre 2 traverse le prix de l'ordre (100)
+    target = pd.DataFrame({"A": [1.0]}, index=idx[:1])
+    out = simulate_limit(target, close, high, low, pd.DataFrame(), maker_bp=2, taker_bp=6)
+    assert out["filled"].iloc[2] == 1.0 and np.isclose(out["cost"].iloc[2], 2e-4)
+    assert np.isclose(out["gross"].iloc[3], 0.10)
+
+
+def test_limit_missed_goes_taker_one_bar_late() -> None:
+    from quant.xs.portfolio import simulate_limit
+
+    close, high, low, idx = _bars()
+    close.iloc[2, 0] = 105.0  # la barre 2 monte sans revenir : achat non rempli
+    high, low = close * 1.001, close.copy()
+    low.iloc[2, 0] = 100.0  # touche le prix sans le traverser : file d'attente, pas rempli
+    target = pd.DataFrame({"A": [1.0]}, index=idx[:1])
+    out = simulate_limit(target, close, high, low, pd.DataFrame(), maker_bp=2, taker_bp=6)
+    assert out["filled"].sum() == 0 and np.isclose(out["cost"].iloc[2], 6e-4)
+    assert out["gross"].iloc[2] == 0  # hausse de la barre 2 manquée
+    assert np.isclose(out["gross"].iloc[3], 110 / 105 - 1)
+
+
+def test_buffer_skips_small_changes() -> None:
+    from quant.xs.portfolio import apply_buffer
+
+    t = pd.DataFrame({"A": [0.10, 0.105, 0.20], "B": [-0.10, -0.08, -0.20]})
+    b = apply_buffer(t, 0.01)
+    assert b["A"].tolist() == [0.10, 0.10, 0.20] and b["B"].tolist() == [-0.10, -0.08, -0.20]
