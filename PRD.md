@@ -340,7 +340,7 @@ Neuf épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois
 
 **EPIC-6 · Modèle unique et risque (phase 3, semaines 15 à 18).** Terminé quand : Sharpe net hors échantillon supérieur à 1, perte maximale sous 15 %, au moins 300 trades.
 
-- [ ] T-6.1 Registre des signaux et combinaison ridge puis shrinkage (FR-COMB-01, 02)
+- [x] T-6.1 Registre des signaux et combinaison ridge puis shrinkage (FR-COMB-01, 02)
 - [ ] T-6.2 Mélange d'experts par régime (FR-COMB-03)
 - [ ] T-6.3 Dimensionnement, limites, coupe-circuit en simulation (FR-RISK-01 à 04)
 - [ ] T-6.4 Ouverture unique du bloc final de test
