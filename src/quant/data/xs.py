@@ -48,7 +48,7 @@ def parse_listing(xml: str) -> tuple[list[str], list[str], str | None]:
 def usdt_symbols(prefixes: list[str]) -> list[str]:
     """Dossiers de contrats -> symboles USDT perpétuels (sans les contrats datés « _YYMMDD »)."""
     names = [p.rstrip("/").rsplit("/", 1)[-1] for p in prefixes]
-    return sorted(n for n in names if n.endswith("USDT") and n.isalnum())
+    return sorted(n for n in names if n.endswith("USDT") and n.isascii() and n.isalnum())
 
 
 def months_in(keys: list[str], first: str, last: str) -> list[str]:
