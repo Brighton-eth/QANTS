@@ -1,7 +1,8 @@
 """Backtest d'une hypothèse : règle de la fiche, walk-forward, registre, verdict (EPIC-5).
 
 Règle « écart extrême » (retour à la moyenne ou suivi de tendance) :
-- entrée à la clôture de t quand |signal| > seuil (hors régime exclu, connu à t) ;
+- entrée à la clôture de t quand |signal| > seuil (hors régime exclu, connu à t, et
+  seulement aux heures UTC autorisées si ``hours`` est donné) ;
   position = −signe(signal) pour un retour à la moyenne, +signe pour une tendance ;
 - sortie après ``hold`` minutes, ou dès que le signal repasse de l'autre côté de 0 ;
 - exécution par le moteur (ouverture de t+1, coûts de la venue, funding s'il y a lieu).
@@ -70,6 +71,7 @@ def run(
     venue: str | None = None,
     symbols: list[str] | None = None,
     exclude_regime: str | None = None,
+    hours: list[int] | None = None,
 ) -> dict[str, Any]:
     """Backtest net de coûts sur la partie recherche ; essai inscrit, verdict régénéré."""
     from quant import settings
@@ -88,6 +90,7 @@ def run(
         "venue": ven,
         "symbols": syms,
         "exclude_regime": exclude_regime,
+        "heures_utc": sorted(hours) if hours else None,
     }
     panels = {s: split.research_part(build_panel(s)) for s in syms}
     tid = trials.start(hyp.id, cfg, "|".join(fingerprint(p) for p in panels.values()))
@@ -133,6 +136,11 @@ def _evaluate(
             if probs is not None:
                 reg = ic.regime_at(probs, pd.DatetimeIndex(bars.index))
                 blocked = reg == cfg["exclude_regime"]
+        if cfg["heures_utc"]:
+            off = ~pd.Series(
+                pd.DatetimeIndex(bars.index).hour.isin(cfg["heures_utc"]), index=bars.index
+            )
+            blocked = off if blocked is None else (blocked | off)
         tgt = extreme_rule(sig, threshold, hold, direction, blocked, size)
         res = vb.run(bars, tgt, mk.cost, funding=mk.funding, max_leverage=max_lev)
         entries = int(((tgt != 0) & (tgt.shift(fill_value=0.0) == 0)).sum())

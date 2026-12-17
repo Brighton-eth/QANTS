@@ -353,6 +353,19 @@ def lab_final(
             typer.echo(f"  {col:<32} {cells}")
 
 
+def _hours(text: str | None) -> list[int] | None:
+    """« 0-7,22 » -> [0..7, 22]."""
+    if not text:
+        return None
+    out: set[int] = set()
+    for part in text.split(","):
+        a, _, b = part.partition("-")
+        out.update(range(int(a), int(b or a) + 1))
+    if not out <= set(range(24)):
+        raise typer.BadParameter("heures entre 0 et 23")
+    return sorted(out)
+
+
 @lab_app.command("backtest")
 def lab_backtest(
     hypothesis: Annotated[str, typer.Argument(help="fiche, ex. H-002")],
@@ -365,6 +378,9 @@ def lab_backtest(
     ] = None,
     symbol: Annotated[
         list[str] | None, typer.Option(help="défaut : instruments de la fiche")
+    ] = None,
+    heures: Annotated[
+        str | None, typer.Option(help="entrées seulement à ces heures UTC, ex. 0-7")
     ] = None,
 ) -> None:
     """Backtest net de coûts, walk-forward hors bloc final ; essai inscrit, verdict à jour."""
@@ -390,6 +406,7 @@ def lab_backtest(
             venue,
             symbol,
             str(excl) if excl else None,
+            _hours(heures),
         )
     except (journal.HypothesisRefused, BacktestRefused, FileNotFoundError) as e:
         typer.echo(f"Refusé : {e}", err=True)
