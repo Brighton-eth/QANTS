@@ -15,3 +15,5 @@ __pycache__/
 .env
 console/index.html
 data/paper/
+data/xs/
+research/trials.parquet

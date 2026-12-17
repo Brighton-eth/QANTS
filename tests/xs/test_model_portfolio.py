@@ -1,0 +1,113 @@
+import numpy as np
+import pandas as pd
+from sklearn.linear_model import Ridge
+
+from quant.xs.model import Fold, quarterly_folds, rank_ic, stack, walk_forward
+from quant.xs.portfolio import funding_events, simulate, weights
+
+
+def test_quarterly_folds_cover_period() -> None:
+    f = quarterly_folds(pd.Timestamp("2023-01-01", tz="UTC"), pd.Timestamp("2023-08-15", tz="UTC"))
+    assert [x.test_start.month for x in f] == [1, 4, 7]
+    assert f[-1].test_end == pd.Timestamp("2023-08-15", tz="UTC")
+
+
+def _toy(n: int = 3000, k: int = 10, seed: int = 0) -> tuple[pd.DataFrame, pd.Series]:
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2023-01-01", periods=n, freq="1h", tz="UTC")
+    syms = [f"S{i}" for i in range(k)]
+    f = pd.DataFrame(rng.normal(size=(n, k)), idx, syms)
+    y = 0.3 * f + pd.DataFrame(rng.normal(size=(n, k)), idx, syms)
+    X = stack({"f": f}, idx)
+    return X, y.stack(future_stack=True).rename("y")
+
+
+def test_walk_forward_purges_and_finds_signal() -> None:
+    X, y = _toy()
+    folds = [Fold(pd.Timestamp("2023-03-01", tz="UTC"), pd.Timestamp("2023-04-01", tz="UTC"))]
+    seen: list[int] = []
+
+    class Spy(Ridge):
+        def fit(self, X, y):  # type: ignore[no-untyped-def]
+            seen.append(len(X))
+            return super().fit(X, y)
+
+    p = walk_forward(X, y, folds, horizon_h=24, make_model=lambda: Spy(alpha=1.0))
+    ts = X.index.get_level_values("ts")
+    cutoff = folds[0].test_start - pd.Timedelta(hours=26)
+    assert seen == [int((ts <= cutoff).sum())]  # rien après ts - h - 2
+    assert p.index.get_level_values("ts").min() == folds[0].test_start
+    assert rank_ic(p, y).mean() > 0.2
+
+
+def test_weights_neutral_and_gross() -> None:
+    s = pd.DataFrame([[1.0, 2.0, 3.0, np.nan]], columns=list("ABCD"))
+    w = weights(s, gross=2.0)
+    assert np.isclose(w.sum(axis=1).iloc[0], 0) and np.isclose(w.abs().sum(axis=1).iloc[0], 2)
+    assert w["D"].iloc[0] == 0 and w["C"].iloc[0] > 0 > w["A"].iloc[0]
+
+
+def test_simulate_timing_costs_funding() -> None:
+    idx = pd.date_range("2024-01-01", periods=6, freq="1h", tz="UTC")
+    close = pd.DataFrame({"A": [100, 100, 100, 110, 110, 110.0], "B": [100.0] * 6}, idx)
+    target = pd.DataFrame({"A": [1.0], "B": [-1.0]}, index=idx[:1])  # décidé à la barre 0
+    fe = pd.DataFrame({"A": [0.001]}, index=idx[3:4])
+    out = simulate(target, close, fe, cost_bp=10)
+    # position tenue à partir de la barre 2 : la hausse de la barre 3 est captée
+    assert out["gross"].iloc[:3].sum() == 0 and np.isclose(out["gross"].iloc[3], 0.10)
+    assert np.isclose(out["cost"].sum(), 2 * 10 / 1e4)  # entrée seulement, 2 jambes
+    assert np.isclose(out["funding"].iloc[3], -0.001)  # le long paie
+
+
+def test_simulate_ignores_future_targets() -> None:
+    idx = pd.date_range("2024-01-01", periods=6, freq="1h", tz="UTC")
+    close = pd.DataFrame({"A": [100, 101, 99, 103, 104, 100.0], "B": [100.0] * 6}, idx)
+    t1 = pd.DataFrame({"A": [1.0, -1.0], "B": [-1.0, 1.0]}, index=idx[[0, 3]])
+    t2 = t1.copy()
+    t2.iloc[1] = [5.0, -5.0]
+    a = simulate(t1, close, pd.DataFrame(), 5)["net"].iloc[:5]
+    b = simulate(t2, close, pd.DataFrame(), 5)["net"].iloc[:5]
+    pd.testing.assert_series_equal(a, b)  # décision à 3 : effet à partir de la barre 5
+
+
+def test_funding_events_floor_hour() -> None:
+    idx = pd.date_range("2024-01-01", periods=10, freq="1h", tz="UTC")
+    f = pd.DataFrame(
+        {"ts": pd.to_datetime(["2024-01-01 08:00:00.005"], utc=True), "funding_rate": [0.2]}
+    )
+    assert funding_events(idx, {"A": f})["A"].iloc[8] == 0.2
+
+
+def test_weights_vol_beta_neutral_and_capped() -> None:
+    rng = np.random.default_rng(1)
+    cols = [f"S{i}" for i in range(20)]
+    s = pd.DataFrame(rng.normal(size=(3, 20)), columns=cols)
+    vol = pd.DataFrame(rng.uniform(0.01, 0.05, (3, 20)), columns=cols)
+    beta = pd.DataFrame(rng.uniform(0.5, 2.0, (3, 20)), columns=cols)
+    w = weights(s, gross=2.0, vol=vol, beta=beta, cap=0.15)
+    assert np.allclose(w.abs().sum(axis=1), 2.0, rtol=0.01)
+    assert (w.abs() <= 0.15 + 1e-9).all().all()
+    assert np.allclose(w.sum(axis=1), 0, atol=0.05)
+    assert np.allclose((w * beta).sum(axis=1), 0, atol=0.1)
+
+
+def test_smooth_uses_past_only() -> None:
+    from quant.xs.portfolio import smooth
+
+    s = pd.DataFrame([[1.0, 2.0], [2.0, 1.0], [1.0, 2.0]], columns=["A", "B"])
+    a = smooth(s, 2)
+    s2 = s.copy()
+    s2.iloc[2] = [5.0, -5.0]
+    pd.testing.assert_frame_equal(smooth(s2, 2).iloc[:2], a.iloc[:2])
+    assert a.iloc[1].tolist() == [0.0, 0.0]
+
+
+def test_label_net_of_funding() -> None:
+    from quant.labels.xs import forward_relative
+
+    idx = pd.date_range("2024-01-01", periods=6, freq="1h", tz="UTC")
+    close = pd.DataFrame({"A": [1.0] * 6, "B": [1.0] * 6}, idx)
+    mask = pd.DataFrame(True, index=idx, columns=close.columns)
+    fe = pd.DataFrame({"A": [0, 0, 0.01, 0, 0, 0.0]}, idx)  # payé pendant la barre 2
+    y = forward_relative(close, mask, 2, fe)
+    assert np.isclose(y["A"].iloc[0], -0.005) and np.isclose(y["A"].iloc[1], 0.0)

@@ -1,0 +1,27 @@
+# Rédigé par Claude (T-10.3) après la réorientation validée par l'utilisateur le 17/12/2026.
+id: H-017
+titre: Modèle unique sur le panel de perpétuels
+intuition: >
+  Approche Medallion transposée : aucune feature n'a besoin de payer les frais seule.
+  Une trentaine de features faibles (rendements et résidus multi-horizons, volatilité,
+  extrêmes, bêta et corrélation à BTC, volumes, flux preneurs, taille des trades,
+  illiquidité, funding), rangées entre 50 contrats à chaque heure, alimentent un modèle
+  unique (ridge, puis arbres de gradient) qui prédit le rendement relatif à 8 h ou 24 h.
+  Le nombre de paris (50 contrats, rééquilibrage toutes les 8 h) fait l'avantage.
+famille: modele_panel
+instruments: [panel USDT-M, top 50 par liquidité glissante 30 j]
+features: [quant.xs.features.build_features]
+etiquette: {type: rendement_vol, horizon_min: 1440}  # aussi 480 min ; relatif au panel, net du funding
+parametres:
+  univers_top: 50
+  historique_min_h: 720
+  reequilibrage_h: 8
+  levier_brut: 2.0
+  modeles: [ridge, hgb]
+  plis: trimestriels, fenêtre croissante, premier test 2023-01, purge h + 2 heures
+  poursuite_epic10: {ic_rang_min: 0.02, sharpe_net_maker_min: 1.0}
+  essais: 4 configurations (2 modèles × 2 horizons), chacune inscrite au registre
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-17
+statut: brouillon
