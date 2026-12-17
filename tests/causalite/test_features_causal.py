@@ -35,6 +35,8 @@ def synthetic_panel(n: int = N, seed: int = 0) -> pd.DataFrame:
             "macro_age": (np.arange(n) % 700).astype("float64"),
             "ls_accounts": np.exp(np.cumsum(rng.normal(0, 1e-3, n))) * 2,
             "oi": 1e9 * np.exp(np.cumsum(rng.normal(0, 1e-3, n))),
+            "ls_top_positions": np.exp(np.cumsum(rng.normal(0, 1e-3, n))) * 1.5,
+            "taker_ratio": np.exp(rng.normal(0, 0.1, n)),
         },
         index=idx,
     )
