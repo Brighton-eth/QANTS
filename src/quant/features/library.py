@@ -104,3 +104,16 @@ def lead_ret(p: pd.DataFrame, h: int) -> pd.DataFrame:
     """Lead-lag : rendement passé du meneur (BTC) et écart avec celui de l'actif."""
     lr = _logret(p["lead_close"], h)
     return pd.DataFrame({"lead": lr, "gap": lr - _logret(p["close"], h)}, index=p.index)
+
+
+@feature("crowd", needs=("ls_accounts", "oi"), days=30, oi_h=240)
+def crowd(p: pd.DataFrame, days: int, oi_h: int) -> pd.DataFrame:
+    """Positionnement de la foule : z-score du ratio comptes longs/courts (log) sur ``days``
+    jours, et variation de l'intérêt ouvert (en contrats, pas en dollars, pour ne pas
+    mesurer le prix) sur ``oi_h`` minutes en z-score."""
+    w = days * 1440
+    ls = np.log(p["ls_accounts"])
+    ls_z = (ls - ls.rolling(w, min_periods=w // 3).mean()) / ls.rolling(w, min_periods=w // 3).std()
+    oi = _logret(p["oi"], oi_h)
+    oi_z = (oi - oi.rolling(w, min_periods=w // 3).mean()) / oi.rolling(w, min_periods=w // 3).std()
+    return pd.DataFrame({"ls_z": ls_z, "oi_z": oi_z}, index=p.index)

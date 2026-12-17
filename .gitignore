@@ -2,6 +2,7 @@ data/raw/
 data/parquet/
 data/bars/
 data/funding/
+data/metrics/
 data/features/
 data/regimes/
 data/exports/
