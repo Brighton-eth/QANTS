@@ -376,7 +376,7 @@ Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois 
 - [x] T-10.4 Exécution maker et coûts dans l'optimiseur (pilier 3), seulement si T-10.3 passe
 - [ ] T-10.5 Bloc final mois par mois (`quant xs final`), bilan après chaque mois
 - [ ] T-10.6 Paper trading du modèle panel sur le compte démo : `quant xs train` (modèle figé sur les mois révélés), `quant xs decide` (à blanc), `quant xs paper --courtier demo` (décision à 00/08/16 h UTC, ordres limites GTX puis marché 55 min après, risque par contrat avec stop = volatilité 8 h, journal data/paper/xs-*.jsonl)
-- [x] T-10.7 Moteurs complémentaires (décision du 17/12/2026, étude des concurrents) : `quant xs comptant` (barres 1 h comptant, jambe longue du carry), `quant xs moteur tendance` (H-018, top 12, signe des rendements 24 h à 14 j, taille par volatilité) et `quant xs moteur carry` (H-019, long comptant et court perpétuel si funding versé 72 h > 2e-5/h, sortie < 1e-5/h). Recherche seulement ; combinaison avec le panel = H-020.
+- [x] T-10.7 Moteurs complémentaires (décision du 17/12/2026, étude des concurrents) : `quant xs comptant` (barres 1 h comptant, jambe longue du carry), `quant xs moteur tendance` (H-018, top 12, signe des rendements 24 h à 14 j, taille par volatilité) et `quant xs moteur carry` (H-019, long comptant et court perpétuel si funding versé 72 h > 2e-5/h, sortie < 1e-5/h). Recherche seulement. `quant xs moteur portefeuille` (H-020) : parts de capital inverses à la vol passée 90 j, carry ≤ 1/3, sans levier ajouté.
 
 ## Fichier CLAUDE.md
 

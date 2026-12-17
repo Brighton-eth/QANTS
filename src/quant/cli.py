@@ -979,7 +979,9 @@ def xs_spot_cmd(
 
 @xs_app.command("moteur")
 def xs_engine_cmd(
-    nom: Annotated[str, typer.Argument(help="tendance (H-018) ou carry (H-019)")],
+    nom: Annotated[
+        str, typer.Argument(help="tendance, carry ou portefeuille")
+    ],
     essais_hors_registre: Annotated[
         int, typer.Option(help="Essais comptés ailleurs ajoutés au N du DSR")
     ] = 0,
@@ -987,7 +989,11 @@ def xs_engine_cmd(
     """Moteur complémentaire au panel, sur la partie recherche seulement."""
     from quant.reports import xs_engines
 
-    runs = {"tendance": xs_engines.run_trend, "carry": xs_engines.run_carry}
+    runs = {
+        "tendance": xs_engines.run_trend,
+        "carry": xs_engines.run_carry,
+        "portefeuille": xs_engines.run_combo,
+    }
     if nom not in runs:
         typer.echo("moteur inconnu : tendance ou carry", err=True)
         raise typer.Exit(1)

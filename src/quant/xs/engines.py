@@ -69,3 +69,46 @@ def carry_weights(state: pd.DataFrame, cap: float = 0.25, budget: float = 1.0) -
     k = state.sum(axis=1)
     w = state.astype(float).div(k.where(k > 0), axis=0).mul(budget).clip(upper=cap)
     return w.fillna(0.0)
+
+
+def allocate(
+    returns: pd.DataFrame,
+    window_d: int = 90,
+    caps: dict[str, float] | None = None,
+    min_obs: int = 30,
+) -> pd.DataFrame:
+    """Parts de capital par moteur, chaque jour, inversement proportionnelles à la
+    volatilité des ``window_d`` jours PRÉCÉDENTS (jour t exclu). Somme = 1, aucun levier
+    ajouté. Un moteur plafonné cède l'excédent aux autres, au prorata."""
+    vol = returns.shift(1).rolling(window_d, min_periods=min_obs).std()
+    inv = (1.0 / vol).replace([np.inf, -np.inf], np.nan)
+    caps = caps or {}
+    rows = []
+    for t in returns.index:
+        x = inv.loc[t].dropna()
+        if x.empty:
+            rows.append(pd.Series(1.0 / returns.shape[1], index=returns.columns))
+            continue
+        a = x / x.sum()
+        for _ in range(len(a)):
+            over = {k: c for k, c in caps.items() if k in a and a[k] > c + 1e-12}
+            if not over:
+                break
+            for k, c in over.items():
+                a[k] = c
+            free = [k for k in a.index if k not in caps or a[k] < caps[k]]
+            rest = 1.0 - a.drop(free).sum()
+            a[free] = x[free] / x[free].sum() * rest
+        rows.append(a.reindex(returns.columns).fillna(0.0))
+    return pd.DataFrame(rows, index=returns.index)
+
+
+def combine(
+    returns: pd.DataFrame, shares: pd.DataFrame, gross: pd.Series, cost_bp: float
+) -> pd.DataFrame:
+    """Rendement du portefeuille de moteurs : somme des parts × rendements, moins le coût
+    des réallocations (variation des parts × levier brut du moteur × ``cost_bp``)."""
+    r = (shares * returns).sum(axis=1)
+    turn = shares.diff().abs().mul(gross, axis=1).sum(axis=1).fillna(0.0)
+    cost = turn * cost_bp / 1e4
+    return pd.DataFrame({"gross": r, "cost": cost, "net": r - cost})

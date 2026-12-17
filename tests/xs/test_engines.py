@@ -61,3 +61,37 @@ def test_carry_weights_budget_and_cap():
     st = pd.DataFrame({"A": [True, True], "B": [False, True]}, index=idx)
     w = engines.carry_weights(st, cap=0.6, budget=1.0)
     assert w.loc[idx[0], "A"] == 0.6 and w.loc[idx[1]].tolist() == [0.5, 0.5]
+
+
+def _rets(n=200, seed=1):
+    rng = np.random.default_rng(seed)
+    idx = pd.date_range("2023-01-01", periods=n, freq="D", tz="UTC")
+    return pd.DataFrame(
+        {"a": rng.normal(0, 0.02, n), "b": rng.normal(0, 0.01, n), "c": rng.normal(0, 0.001, n)},
+        index=idx,
+    )
+
+
+def test_allocate_inverse_vol_sums_to_one_and_caps():
+    r = _rets()
+    a = engines.allocate(r, window_d=60, caps={"c": 1 / 3})
+    assert np.allclose(a.sum(axis=1), 1.0)
+    late = a.iloc[-1]
+    assert late["c"] <= 1 / 3 + 1e-9 and late["b"] > late["a"]
+
+
+def test_allocate_past_only():
+    r = _rets()
+    base = engines.allocate(r, window_d=60)
+    fut = r.copy()
+    fut.iloc[150:] *= 10
+    pert = engines.allocate(fut, window_d=60)
+    pd.testing.assert_frame_equal(base.iloc[:151], pert.iloc[:151])
+
+
+def test_combine_cost_on_reallocation():
+    r = _rets(5)
+    s = pd.DataFrame({"a": [1, 1, 0, 0, 0], "b": 0.0, "c": [0, 0, 1, 1, 1]}, index=r.index)
+    out = engines.combine(r, s, pd.Series({"a": 2.0, "b": 2.0, "c": 2.0}), 10.0)
+    assert out["cost"].iloc[2] == pytest.approx(2 * 2.0 * 10 / 1e4)
+    assert out["cost"].iloc[3] == 0.0

@@ -56,6 +56,22 @@ CARRY: dict[str, Any] = {
 }
 
 
+COMBO: dict[str, Any] = {
+    "hypothesis": "H-020",
+    "moteurs": {
+        "panel_E1": "courbes-E1-neutre.csv, hgb_h24_limite",
+        "tendance": "rendements-H018-tendance.csv, limite",
+        "carry": "rendements-H019-carry.csv, taker",
+    },
+    "allocation": "parts de capital inverses a la vol des 90 jours precedents, somme 1",
+    "window_d": 90,
+    "caps": {"carry": 1 / 3},
+    "levier_brut_moteurs": {"panel_E1": 2.0, "tendance": 2.0, "carry": 2.0},
+    "cout_reallocation": "taker perp",
+    "evaluation": f"{COMPARE_START} -> debut bloc final",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -202,3 +218,67 @@ def _skew(d: pd.Series) -> float:
     x = d.to_numpy(dtype="float64")
     z = (x - x.mean()) / x.std()
     return float((z**3).mean())
+
+
+def engine_returns() -> pd.DataFrame:
+    """Rendements journaliers nets des trois moteurs, sur leur période commune."""
+    e1 = pd.read_csv(OUT / "courbes-E1-neutre.csv", index_col=0, parse_dates=True)
+    c = e1["hgb_h24_limite"]
+    r_e1 = c.pct_change()
+    r_e1.iloc[0] = c.iloc[0] - 1
+    tr = pd.read_csv(OUT / "rendements-H018-tendance.csv", index_col=0, parse_dates=True)
+    ca = pd.read_csv(OUT / "rendements-H019-carry.csv", index_col=0, parse_dates=True)
+    out = pd.concat(
+        {"panel_E1": r_e1, "tendance": tr["limite"], "carry": ca["taker"]}, axis=1, sort=True
+    )
+    return out.dropna()
+
+
+def run_combo(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    r = engine_returns()
+    data_hash = trials.config_hash({"cols": list(r.columns), "n": len(r), "end": str(r.index[-1])})
+    tid = trials.start("H-020", COMBO, data_hash)
+    try:
+        shares = engines.allocate(r, COMBO["window_d"], COMBO["caps"])
+        _, taker, _ = _costs()
+        out = engines.combine(r, shares, pd.Series(COMBO["levier_brut_moteurs"]), taker)
+        n = trials.n_trials() + n_trials_extra
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": "H-020", "config": COMBO}
+        res["portefeuille"] = _daily_stats(out["net"], n)
+        res["seuls"] = {k: _daily_stats(r[k], n) for k in r.columns}
+        res["parts_moyennes"] = {k: round(float(v), 3) for k, v in shares.mean().items()}
+        res["correlations"] = r.corr().round(3).to_dict()
+        res["cout_reallocation_ann"] = round(float(out["cost"].mean() * 365), 4)
+        p = res["portefeuille"]
+        trials.finish(tid, "done", sharpe_net=p["sharpe"], dsr=p["dsr"], n_trades=len(out))
+        progress(
+            f"H-020 : Sharpe {p['sharpe']}, rendement {p['ann_return']:.1%}/an, "
+            f"perte max {p['max_drawdown']:.1%}, pire mois {p['worst_month']:.1%}, DSR {p['dsr']}"
+        )
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "rapport-H020-portefeuille.json").write_text(
+        json.dumps(res, indent=2, ensure_ascii=False)
+    )
+    pd.concat([out["net"].rename("portefeuille"), r, shares.add_prefix("part_")], axis=1).to_csv(
+        OUT / "rendements-H020-portefeuille.csv"
+    )
+    return res
+
+
+def _daily_stats(d: pd.Series, n_trials: int) -> dict[str, Any]:
+    rep = metrics.evaluate(d, 365, n_trials)
+    m = (1 + d).groupby(pd.DatetimeIndex(d.index).strftime("%Y-%m")).prod() - 1
+    return {
+        "sharpe": round(rep.sharpe_annual, 3),
+        "dsr": round(rep.dsr, 3),
+        "ann_return": round(float(d.mean() * 365), 4),
+        "ann_vol": round(float(d.std() * np.sqrt(365)), 4),
+        "max_drawdown": round(rep.max_drawdown, 4),
+        "skew_daily": round(_skew(d), 3),
+        "worst_month": round(float(m.min()), 4),
+        "months_below_-5pct": int((m < -0.05).sum()),
+        "sharpe_by_year": xm._sharpe_by_year(d),
+    }
