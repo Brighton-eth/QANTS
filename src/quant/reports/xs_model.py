@@ -19,6 +19,7 @@ from sklearn.linear_model import Ridge
 
 from quant import settings
 from quant.data import xs as xs_data
+from quant.data import xs_metrics
 from quant.lab import metrics, trials
 from quant.lab.split import final_block_start
 from quant.labels.xs import forward_relative
@@ -48,6 +49,7 @@ def load_panel(
     end: pd.Timestamp,
     bars: dict[str, pd.DataFrame] | None = None,
     funding: dict[str, pd.DataFrame] | None = None,
+    positioning: bool = False,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, dict[str, pd.DataFrame]]:
     """Panel large tronqué à ``end`` (exclu). Par défaut : archives locales (data/xs) ;
     en direct, ``bars`` et ``funding`` viennent de l'API publique."""
@@ -65,7 +67,37 @@ def load_panel(
     fund = {s: f for s, f in fund.items() if s in set(ever)}
     fund = {s: f[f["ts"] < end] for s, f in fund.items()}
     p["funding"] = asof_funding(idx, fund).reindex(columns=ever)
+    if positioning:
+        p.update(positioning_panel(idx, list(ever), end))
     return p, mask, fund
+
+
+POSITIONING_FEATURES = frozenset(
+    {
+        "oi_chg_24h",
+        "oi_chg_72h",
+        "oi_to_volume",
+        "ls_accounts_z",
+        "ls_top_positions_z",
+        "taker_ratio_24h",
+    }
+)
+POSITIONING_FIELDS = ("oi", "oi_usd", "ls_accounts", "ls_top_positions", "taker_ratio")
+
+
+def positioning_panel(
+    idx: pd.DatetimeIndex, symbols: list[str], end: pd.Timestamp
+) -> dict[str, pd.DataFrame]:
+    """Positionnement horaire aligné sur les barres : la valeur publiée à la fin de l'heure
+    (dernier instantané <= t + 1 h) va à la barre ouverte à t, décidée à sa clôture."""
+    met = xs_metrics.read(symbols)
+    out = {}
+    for f in POSITIONING_FIELDS:
+        cols = {s: m[m["ts"] <= end].set_index("ts")[f] for s, m in met.items()}
+        w = pd.DataFrame(cols) if cols else pd.DataFrame(index=idx)
+        w.index = pd.DatetimeIndex(w.index) - pd.Timedelta("1h")
+        out[f] = w.reindex(index=idx, columns=symbols).astype("float32")
+    return out
 
 
 def _by(s: pd.Series, freq: str) -> dict[str, float]:
@@ -100,11 +132,16 @@ def build_dataset(
     rebalance_h: int = 8,
     bars: dict[str, pd.DataFrame] | None = None,
     funding: dict[str, pd.DataFrame] | None = None,
+    positioning: bool = False,
+    positioning_in_model: bool = True,
 ) -> Dataset:
-    """Panel tronqué à ``end`` (exclu), features rangées, lignes aux heures de décision."""
-    p, mask, fund = load_panel(top, end, bars, funding)
+    """Panel tronqué à ``end`` (exclu), features rangées, lignes aux heures de décision.
+    ``positioning_in_model=False`` : le positionnement est calculé (pour un filtre) mais
+    n'entre pas dans les variables du modèle."""
+    p, mask, fund = load_panel(top, end, bars, funding, positioning)
     feats = build_features(p, mask)
-    ranks = {n: xs_rank(f, mask).astype("float32") for n, f in feats.items()}
+    used = {n: f for n, f in feats.items() if positioning_in_model or n not in POSITIONING_FEATURES}
+    ranks = {n: xs_rank(f, mask).astype("float32") for n, f in used.items()}
     idx = pd.DatetimeIndex(p["close"].index)
     times = pd.DatetimeIndex(idx[(idx.hour % rebalance_h) == rebalance_h - 1])
     X = model.stack(ranks, times)
@@ -134,6 +171,18 @@ def no_short_where(scores: pd.DataFrame, blocked: pd.DataFrame) -> pd.DataFrame:
     return scores.mask(low, pd.DataFrame({c: med for c in scores.columns}, index=scores.index))
 
 
+SQUEEZE_OI_72H = 0.20
+SQUEEZE_CROWD_Z = -2.0
+
+
+def squeeze_risk(feats: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    """Vrai si les courts s'empilent (intérêt ouvert +20 % en 72 h pendant une baisse) ou si
+    la foule est extrêmement courte (ratio comptes long/court, z 30 j < −2 ; cf. H-006)."""
+    piling = (feats["oi_chg_72h"] > np.log1p(SQUEEZE_OI_72H)) & (feats["ret_72h"] < 0)
+    crowd = feats["ls_accounts_z"] < SQUEEZE_CROWD_Z
+    return piling | crowd
+
+
 def target_and_weights(
     d: Dataset,
     pred: pd.Series,
@@ -146,6 +195,7 @@ def target_and_weights(
     min_short_age_h: int | None = None,
     neutralize: bool = False,
     long_hedge: bool = False,
+    squeeze_filter: bool = False,
 ) -> pd.DataFrame:
     """Prédictions -> poids cibles (lissage, rang/vol, neutre somme et bêta, plafond, tampon).
     ``funding_floor`` (par heure) : aucun court sur un contrat dont le funding versé sur 72 h
@@ -166,6 +216,10 @@ def target_and_weights(
     if min_short_age_h is not None:
         age = listing_age_h(d.p["close"]).reindex(index=at, columns=scores.columns)
         scores = no_short_where(scores, age < min_short_age_h)
+    if squeeze_filter:  # H-021 : pas de court là où le carburant d'un squeeze s'accumule
+        scores = no_short_where(
+            scores, squeeze_risk(d.feats).reindex(index=at, columns=scores.columns)
+        )
     target = portfolio.weights(
         scores,
         gross,
@@ -219,11 +273,19 @@ def run(
     neutralize: bool = False,
     vol_target: float | None = None,
     long_hedge: bool = False,
+    positioning: bool = False,
+    squeeze_filter: bool = False,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
-    ds = build_dataset(top, end, rebalance_h)
-    p, feats, X, fe = ds.p, ds.feats, ds.X, ds.fe
+    ds = build_dataset(
+        top,
+        end,
+        rebalance_h,
+        positioning=positioning or squeeze_filter,
+        positioning_in_model=positioning,
+    )
+    p, X, fe = ds.p, ds.X, ds.fe
     idx = pd.DatetimeIndex(p["close"].index)
     progress(
         f"panel : {p['close'].shape[1]} contrats éligibles au moins une fois, fin {end:%Y-%m-%d}"
@@ -242,7 +304,7 @@ def run(
         "end": str(end),
         "n_symbols": int(p["close"].shape[1]),
         "n_rows": int(len(X)),
-        "features": sorted(feats),
+        "features": sorted(set(X.columns)),
         "configs": {},
     }
     curves = {}
@@ -261,16 +323,23 @@ def run(
                 "rebalance_h": rebalance_h,
                 "gross": gross,
                 "first_test": first_test,
-                "features": sorted(feats),
+                "features": sorted(set(X.columns)),
                 "buffer": buffer,
                 **({"funding_floor_h": funding_floor} if funding_floor is not None else {}),
                 **({"min_short_age_h": min_short_age_h} if min_short_age_h is not None else {}),
                 **({"neutralize": "taille, volatilite"} if neutralize else {}),
                 **({"vol_target": vol_target, "dd_limit_30j": 0.10} if vol_target else {}),
                 **({"jambes": "longs alts, courts BTC/ETH"} if long_hedge else {}),
+                **(
+                    {"filtre_squeeze": f"oi72h>{SQUEEZE_OI_72H}, baisse ; z<{SQUEEZE_CROWD_Z}"}
+                    if squeeze_filter
+                    else {}
+                ),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
-            tid = trials.start(HYPOTHESIS, cfg, data_hash)
+            tid = trials.start(
+                "H-021" if positioning or squeeze_filter else HYPOTHESIS, cfg, data_hash
+            )
             try:
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
@@ -286,6 +355,7 @@ def run(
                     min_short_age_h,
                     neutralize,
                     long_hedge,
+                    squeeze_filter,
                 )
                 target = overlay(ds, target, vol_target)
                 n_trials = trials.n_trials() + n_trials_extra

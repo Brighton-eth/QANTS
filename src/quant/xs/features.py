@@ -85,6 +85,29 @@ def build_features(p: Panel, mask: pd.DataFrame | None = None) -> dict[str, pd.D
         out["funding"] = f
         out["funding_72h"] = f.rolling(72, min_periods=24).mean()
         out["funding_chg_24h"] = f - f.shift(24)
+    if "oi" in p:  # positionnement (H-021) : intérêt ouvert et ratios long/court
+        out.update(positioning_features(p))
+    return out
+
+
+def _z(x: pd.DataFrame, w: int = 720) -> pd.DataFrame:
+    m = x.rolling(w, min_periods=w // 4)
+    return (x - m.mean()) / m.std()
+
+
+def positioning_features(p: Panel) -> dict[str, pd.DataFrame]:
+    """Carburant des squeezes : intérêt ouvert qui monte, foule courte, flux preneurs.
+    Valeurs publiées <= t seulement (voir quant.data.xs_metrics)."""
+    oi = p["oi"].where(p["oi"] > 0)
+    qv24 = p["quote_volume"].rolling(24, min_periods=12).sum()
+    out = {
+        "oi_chg_24h": _ln(oi / oi.shift(24)),
+        "oi_chg_72h": _ln(oi / oi.shift(72)),
+        "oi_to_volume": _ln(p["oi_usd"].where(p["oi_usd"] > 0) / qv24.where(qv24 > 0)),
+        "ls_accounts_z": _z(_ln(p["ls_accounts"])),
+        "ls_top_positions_z": _z(_ln(p["ls_top_positions"])),
+        "taker_ratio_24h": _ln(p["taker_ratio"]).rolling(24, min_periods=12).mean(),
+    }
     return out
 
 

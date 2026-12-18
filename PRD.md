@@ -377,6 +377,7 @@ Dix épics dans l'ordre d'exécution ; Claude Code traite une tâche à la fois 
 - [ ] T-10.5 Bloc final mois par mois (`quant xs final`), bilan après chaque mois
 - [ ] T-10.6 Paper trading du modèle panel sur le compte démo : `quant xs train` (modèle figé sur les mois révélés), `quant xs decide` (à blanc), `quant xs paper --courtier demo` (décision à 00/08/16 h UTC, ordres limites GTX puis marché 55 min après, risque par contrat avec stop = volatilité 8 h, journal data/paper/xs-*.jsonl)
 - [x] T-10.7 Moteurs complémentaires (décision du 17/12/2026, étude des concurrents) : `quant xs comptant` (barres 1 h comptant, jambe longue du carry), `quant xs moteur tendance` (H-018, top 12, signe des rendements 24 h à 14 j, taille par volatilité) et `quant xs moteur carry` (H-019, long comptant et court perpétuel si funding versé 72 h > 2e-5/h, sortie < 1e-5/h). Recherche seulement. `quant xs moteur portefeuille` (H-020) : parts de capital inverses à la vol passée 90 j, carry ≤ 1/3, sans levier ajouté.
+- [x] T-10.8 Positionnement du panel (H-021) : `quant data` via `xs_metrics` (intérêt ouvert et ratios long/court Binance, archives journalières, 392 contrats du top 50 ; les liquidations historiques ne sont pas publiées gratuitement). `quant xs model --positionnement` (6 features) et `--filtre-squeeze` (pas de court si OI +20 % en 72 h pendant une baisse, ou z foule < −2). Recherche : aucun ne bat E1.
 
 ## Fichier CLAUDE.md
 

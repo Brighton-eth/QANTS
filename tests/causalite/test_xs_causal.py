@@ -93,3 +93,29 @@ def test_engine_signals_causal(t: int) -> None:
         out.append((s.iloc[: t + 1], w.iloc[: t + 1], st.iloc[: t + 1]))
     for a, b in zip(out[0], out[1], strict=True):
         pd.testing.assert_frame_equal(a, b)
+
+
+def _with_positioning(p: dict[str, pd.DataFrame], seed: int = 3) -> dict[str, pd.DataFrame]:
+    rng = np.random.default_rng(seed)
+    q = dict(p)
+    shape = p["close"].shape
+    q["oi"] = pd.DataFrame(
+        np.exp(np.cumsum(rng.normal(0, 0.01, shape), axis=0)), p["close"].index, p["close"].columns
+    ).where(p["close"].notna())
+    q["oi_usd"] = q["oi"] * p["close"]
+    for f in ("ls_accounts", "ls_top_positions", "taker_ratio"):
+        q[f] = pd.DataFrame(rng.uniform(0.5, 2.0, shape), p["close"].index, p["close"].columns)
+    return q
+
+
+@pytest.mark.parametrize("t", CUTS)
+def test_positioning_features_and_squeeze_risk_causal(t: int) -> None:
+    """H-021 : features de positionnement et filtre anti-squeeze."""
+    from quant.reports.xs_model import squeeze_risk
+
+    p = _with_positioning(synthetic(n=1200))
+    q = perturbed(p, t)
+    fp, fq = build_features(p), build_features(q)
+    for name in ("oi_chg_24h", "oi_chg_72h", "oi_to_volume", "ls_accounts_z", "taker_ratio_24h"):
+        pd.testing.assert_frame_equal(fp[name].iloc[: t + 1], fq[name].iloc[: t + 1])
+    pd.testing.assert_frame_equal(squeeze_risk(fp).iloc[: t + 1], squeeze_risk(fq).iloc[: t + 1])

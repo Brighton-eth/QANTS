@@ -836,6 +836,12 @@ def xs_model_cmd(
     cible_vol: Annotated[
         float | None, typer.Option(help="Cible de volatilité annuelle (surcouche de risque)")
     ] = None,
+    positionnement: Annotated[
+        bool, typer.Option("--positionnement", help="Ajoute intérêt ouvert et ratios long/court")
+    ] = False,
+    filtre_squeeze: Annotated[
+        bool, typer.Option("--filtre-squeeze", help="Pas de court si risque de squeeze (H-021)")
+    ] = False,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -852,6 +858,8 @@ def xs_model_cmd(
         neutralize=neutraliser,
         vol_target=cible_vol,
         long_hedge=longs_couverts,
+        positioning=positionnement,
+        squeeze_filter=filtre_squeeze,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
