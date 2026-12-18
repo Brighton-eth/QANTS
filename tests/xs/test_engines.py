@@ -95,3 +95,32 @@ def test_combine_cost_on_reallocation():
     out = engines.combine(r, s, pd.Series({"a": 2.0, "b": 2.0, "c": 2.0}), 10.0)
     assert out["cost"].iloc[2] == pytest.approx(2 * 2.0 * 10 / 1e4)
     assert out["cost"].iloc[3] == 0.0
+
+
+def test_e1_history_requires_read_month(tmp_path, monkeypatch):
+    import json
+
+    from quant.reports import xs_engines, xs_final
+
+    idx = pd.date_range("2025-12-01", periods=3, freq="D", tz="UTC")
+    pd.DataFrame({"hgb_h24_limite": [1.01, 1.02, 1.03]}, index=idx).to_csv(
+        tmp_path / "courbes-E1-neutre.csv"
+    )
+    monkeypatch.setattr(xs_engines, "OUT", tmp_path)
+    first = xs_final.months()[0]
+    with pytest.raises(FileNotFoundError):
+        xs_engines._e1_history(first)
+    (tmp_path / f"diagnostic-{first}-neutre.json").write_text(
+        json.dumps({"limite": {"daily": {"2025-12-08": 0.01}}})
+    )
+    h = xs_engines._e1_history(first)
+    assert h.index[-1] == pd.Timestamp("2025-12-08", tz="UTC") and len(h) == 4
+
+
+def test_portfolio_final_order_starts_in_may():
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines, xs_final
+
+    xs_final.check_order("2026-05", set(), xs_engines.COMBO_FIRST_MONTH)
+    with pytest.raises(FinalBlockLocked):
+        xs_final.check_order("2026-06", set(), xs_engines.COMBO_FIRST_MONTH)

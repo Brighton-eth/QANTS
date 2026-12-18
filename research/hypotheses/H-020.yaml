@@ -1,0 +1,16 @@
+# Rédigé par Claude après l'étude des concurrents validée par l'utilisateur le 17/12/2026.
+id: H-020
+titre: Portefeuille de moteurs (panel E1, tendance, carry)
+intuition: >
+  Les gagnants combinent des moteurs peu corrélés. Parts de capital inverses à la volatilité des 90 jours précédents, carry plafonné à un tiers, sans levier ajouté.
+famille: portefeuille
+instruments: [panel E1, H-018, H-019]
+features: [quant.xs.engines.allocate]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  fenetre_j: 90
+  plafond_carry: 0.333
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-17
+statut: brouillon

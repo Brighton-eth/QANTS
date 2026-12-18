@@ -106,34 +106,37 @@ def _costs() -> tuple[float, float, float]:
     return um.maker_bp, taker, spot
 
 
-def run_trend(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
-    end = final_block_start()
+def trend_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, str]:
+    """Simulations H-018 sur les données tronquées à ``end`` (exclu)."""
     p, mask, fund = xm.load_panel(TREND["top"], end)
     idx = pd.DatetimeIndex(p["close"].index)
     fe = portfolio.funding_events(idx, fund)
     data_hash = trials.config_hash({"symbols": list(p["close"].columns), "end": str(end)})
-    tid = trials.start("H-018", TREND, data_hash)
+    at = _decision_times(idx)
+    s = engines.trend_scores(p["close"], mask, tuple(TREND["lookbacks_h"]))
+    vol = engines.realized_vol(p["close"], TREND["vol_window_h"])
+    w = engines.trend_weights(
+        s.loc[at], vol.loc[at], TREND["target_vol"], TREND["cap"], TREND["gross"]
+    )
+    w = portfolio.apply_buffer(w, TREND["buffer"])
+    maker, taker, _ = _costs()
+    sims = {
+        "taker": portfolio.simulate(w, p["close"], fe, taker),
+        "limite": portfolio.simulate_limit(w, p["close"], p["high"], p["low"], fe, maker, taker),
+    }
+    return sims, w, data_hash
+
+
+def run_trend(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-018", TREND, f"recherche:{end.date()}")
     try:
-        at = _decision_times(idx)
-        s = engines.trend_scores(p["close"], mask, tuple(TREND["lookbacks_h"]))
-        vol = engines.realized_vol(p["close"], TREND["vol_window_h"])
-        w = engines.trend_weights(
-            s.loc[at], vol.loc[at], TREND["target_vol"], TREND["cap"], TREND["gross"]
-        )
-        w = portfolio.apply_buffer(w, TREND["buffer"])
-        maker, taker, _ = _costs()
+        sims, w, _ = trend_sims(end)
         n = trials.n_trials() + n_trials_extra
-        sims = {
-            "taker": portfolio.simulate(w, p["close"], fe, taker),
-            "limite": portfolio.simulate_limit(
-                w, p["close"], p["high"], p["low"], fe, maker, taker
-            ),
-        }
         res = _finish_engine(tid, "H-018", TREND, sims, n, w, progress)
         res["exposition_nette_moyenne"] = round(float(w.sum(axis=1).mean()), 3)
-        res["part_du_temps_long_btc"] = (
-            round(float((w["BTCUSDT"] > 0).mean()), 3) if "BTCUSDT" in w else 0.0
-        )
+        btc = w["BTCUSDT"] if "BTCUSDT" in w else pd.Series(0.0, index=w.index)
+        res["part_du_temps_long_btc"] = round(float((btc > 0).mean()), 3)
     except Exception:
         trials.finish(tid, "failed")
         raise
@@ -141,37 +144,35 @@ def run_trend(n_trials_extra: int = 0, progress: Callable[[str], None] = print) 
     return res
 
 
-def run_carry(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
-    end = final_block_start()
+def carry_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
+    """Simulation H-019 sur les données tronquées à ``end`` (exclu) ; renvoie aussi l'état."""
     p, mask, fund = xm.load_panel(CARRY["top"], end)
     idx = pd.DatetimeIndex(p["close"].index)
     spot_bars = xs_spot.read([c for c in p["close"].columns if xs_spot.spot_symbol(c)])
     spot_bars = {k: b[b["ts"] < end] for k, b in spot_bars.items()}
     spot = xs_data.wide(spot_bars, "close").reindex(idx).reindex(columns=p["close"].columns)
     fe = portfolio.funding_events(idx, fund).reindex(columns=p["close"].columns)
-    data_hash = trials.config_hash(
-        {"symbols": list(p["close"].columns), "spot": sorted(spot_bars), "end": str(end)}
-    )
-    tid = trials.start("H-019", CARRY, data_hash)
+    at = _decision_times(idx)
+    fund_h = xm.funding_paid_per_hour(fe.fillna(0.0).where(p["close"].notna()))
+    ok = mask & spot.notna() & p["close"].notna()
+    st = engines.carry_state(fund_h.where(ok).loc[at], CARRY["enter_per_h"], CARRY["exit_per_h"])
+    w = engines.carry_weights(st, CARRY["cap"], CARRY["budget_spot"])
+    _, taker, spot_cost = _costs()
+    spot_leg = portfolio.simulate(w, spot.fillna(p["close"]), fe * 0.0, spot_cost)
+    perp_leg = portfolio.simulate(-w, p["close"], fe, taker)
+    return {"taker": spot_leg.add(perp_leg)}, w, st
+
+
+def run_carry(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-019", CARRY, f"recherche:{end.date()}")
     try:
-        at = _decision_times(idx)
-        fund_h = xm.funding_paid_per_hour(fe.fillna(0.0).where(p["close"].notna()))
-        ok = mask & spot.notna() & p["close"].notna()
-        st = engines.carry_state(
-            fund_h.where(ok).loc[at], CARRY["enter_per_h"], CARRY["exit_per_h"]
-        )
-        w = engines.carry_weights(st, CARRY["cap"], CARRY["budget_spot"])
-        _, taker, spot_cost = _costs()
+        sims, w, st = carry_sims(end)
         n = trials.n_trials() + n_trials_extra
-        spot_leg = portfolio.simulate(w, spot.fillna(p["close"]), fe * 0.0, spot_cost)
-        perp_leg = portfolio.simulate(-w, p["close"], fe, taker)
-        both = spot_leg.add(perp_leg)
-        sims = {"taker": both}
         res = _finish_engine(tid, "H-019", CARRY, sims, n, w, progress)
         res["positions_moyennes"] = round(float(st.sum(axis=1).mean()), 2)
         res["part_du_temps_investi"] = round(float((st.sum(axis=1) > 0).mean()), 3)
-        res["contrats_avec_comptant"] = int(spot.notna().any().sum())
-        res["base_ann"] = round(float(xm.daily(both["gross"]).mean() * 365), 4)
+        res["base_ann"] = round(float(xm.daily(sims["taker"]["gross"]).mean() * 365), 4)
     except Exception:
         trials.finish(tid, "failed")
         raise
@@ -282,3 +283,98 @@ def _daily_stats(d: pd.Series, n_trials: int) -> dict[str, Any]:
         "months_below_-5pct": int((m < -0.05).sum()),
         "sharpe_by_year": xm._sharpe_by_year(d),
     }
+
+
+# ------------------------------------------------------------- bloc final (H-020)
+
+COMBO_FIRST_MONTH = "2026-05"  # décision du 18/12/2026 : jugé à partir de mai 2026
+
+
+def _e1_history(month: str) -> pd.Series:
+    """Rendements journaliers d'E1 : recherche, puis mois révélés (diagnostics de décembre à
+    février, lectures officielles ensuite) jusqu'au mois ``month`` inclus, qui doit être lu."""
+    eq = pd.read_csv(OUT / "courbes-E1-neutre.csv", index_col=0, parse_dates=True)
+    c = eq["hgb_h24_limite"]
+    r = c.pct_change()
+    r.iloc[0] = c.iloc[0] - 1
+    parts = [r]
+    from quant.reports import xs_final
+
+    for m in xs_final.months():
+        if m > month:
+            break
+        f = OUT / f"final-{m}-neutre.json"
+        if not f.exists():
+            f = OUT / f"diagnostic-{m}-neutre.json"
+        if not f.exists():
+            raise FileNotFoundError(
+                f"E1 non lu pour {m} : lire d'abord `xs final --variante neutre`"
+            )
+        daily = json.loads(f.read_text())["limite"]["daily"]
+        parts.append(
+            pd.Series(daily, dtype=float).rename(index=lambda k: pd.Timestamp(k, tz="UTC"))
+        )
+    out = pd.concat(parts)
+    return out[~out.index.duplicated(keep="last")].sort_index()
+
+
+def run_final_month(
+    month: str, *, confirm: bool, progress: Callable[[str], None] = print
+) -> dict[str, Any]:
+    """Lecture mensuelle du portefeuille H-020 (une seule fois, dans l'ordre, inscrite avant).
+
+    Les moteurs tendance et carry tournent sur les données tronquées à la fin du mois. Leurs
+    rendements des mois précédents ne servent qu'à l'allocateur (volatilité passée) et ne
+    sont pas jugés. Seul le mois ``month`` compte."""
+    from quant.lab import final
+    from quant.reports import xs_final
+
+    opened = {str(o.get("mois")) for o in final.openings("H-020") if o.get("mois")}
+    xs_final.check_order(month, opened, COMBO_FIRST_MONTH)
+    e1 = _e1_history(month)
+    cfg = {**COMBO, "mois": month, "protocole": "mensuel, conception figee"}
+    tid = final.unlock("H-020", cfg, confirm=confirm)  # inscrit AVANT lecture
+    try:
+        start, end = xs_final.bounds(month)
+        t_sims, _, _ = trend_sims(end)
+        c_sims, _, _ = carry_sims(end)
+        first = pd.Timestamp(EVAL_START, tz="UTC")
+        tr = xm.daily(t_sims["limite"][t_sims["limite"].index >= first]["net"])
+        ca = xm.daily(c_sims["taker"][c_sims["taker"].index >= first]["net"])
+        r = pd.concat({"panel_E1": e1, "tendance": tr, "carry": ca}, axis=1, sort=True).dropna()
+        r = r[r.index < end]
+        shares = engines.allocate(r, COMBO["window_d"], COMBO["caps"])
+        _, taker, _ = _costs()
+        out = engines.combine(r, shares, pd.Series(COMBO["levier_brut_moteurs"]), taker)
+        sel = (out.index >= start.floor("D")) & (out.index < end)
+        d = out.loc[sel, "net"]
+        rep = metrics.evaluate(d, 365, 1)
+        res: dict[str, Any] = {
+            "trial_id": tid,
+            "mois": month,
+            "portefeuille": {
+                "return": round(float(np.prod(1 + d.to_numpy()) - 1), 4),
+                "sharpe": round(rep.sharpe_annual, 2),
+                "max_drawdown": round(rep.max_drawdown, 4),
+                "days": len(d),
+                "daily": {f"{k:%Y-%m-%d}": round(float(v), 5) for k, v in d.items()},
+            },
+            "moteurs": {
+                k: round(float(np.prod(1 + r.loc[sel, k].to_numpy()) - 1), 4) for k in r.columns
+            },
+            "parts_debut_mois": {k: round(float(v), 3) for k, v in shares.loc[sel].iloc[0].items()},
+            "cout_reallocation": round(float(out.loc[sel, "cost"].sum()), 5),
+        }
+        trials.finish(tid, "done", sharpe_net=res["portefeuille"]["sharpe"], n_trades=len(d))
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    (OUT / f"final-{month}-portefeuille.json").write_text(
+        json.dumps(res, indent=2, ensure_ascii=False)
+    )
+    pf = res["portefeuille"]
+    progress(
+        f"{month} H-020 : {pf['return']:+.2%} (Sharpe {pf['sharpe']}, perte max "
+        f"{pf['max_drawdown']:.1%}) ; moteurs {res['moteurs']}"
+    )
+    return res

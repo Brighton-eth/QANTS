@@ -1,0 +1,18 @@
+# Rédigé par Claude après l'étude des concurrents validée par l'utilisateur le 17/12/2026.
+id: H-019
+titre: Carry funding, long comptant et court perpétuel
+intuition: >
+  La BIS (WP 1087) mesure un carry crypto supérieur à 10 %/an, payé par les particuliers qui veulent du levier long. On encaisse le funding quand il est élevé au lieu de le payer.
+famille: moteur_carry
+instruments: [top 30 USDT-M avec paire comptant]
+features: [quant.reports.xs_model.funding_paid_per_hour]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  univers_top: 30
+  entree_par_h: 2.0e-5
+  sortie_par_h: 1.0e-5
+  plafond: 0.25
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-17
+statut: brouillon

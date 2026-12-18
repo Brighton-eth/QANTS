@@ -1005,3 +1005,19 @@ def xs_engine_cmd(
         raise typer.Exit(1)
     runs[nom](n_trials_extra=essais_hors_registre, progress=typer.echo)
     typer.echo(f"Rapport : {xs_engines.OUT}")
+
+
+@xs_app.command("final-portefeuille")
+def xs_final_portfolio_cmd(
+    mois: Annotated[str, typer.Option(help="Mois du bloc final, ex. 2026-05")],
+    confirm: Annotated[bool, typer.Option("--confirm", help="Demande explicite")] = False,
+) -> None:
+    """Bloc final du portefeuille H-020 (E1 + tendance + carry), un mois, une seule fois."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines
+
+    try:
+        xs_engines.run_final_month(mois, confirm=confirm, progress=typer.echo)
+    except (FinalBlockLocked, FileNotFoundError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
