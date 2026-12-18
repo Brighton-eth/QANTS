@@ -124,3 +124,33 @@ def test_portfolio_final_order_starts_in_may():
     xs_final.check_order("2026-05", set(), xs_engines.COMBO_FIRST_MONTH)
     with pytest.raises(FinalBlockLocked):
         xs_final.check_order("2026-06", set(), xs_engines.COMBO_FIRST_MONTH)
+
+
+def test_annualized_basis():
+    t = pd.Timestamp("2025-01-01", tz="UTC")
+    e = t + pd.Timedelta(days=73)
+    assert engines.annualized_basis(101.0, 100.0, t, e) == pytest.approx(0.05)
+    assert np.isnan(engines.annualized_basis(101.0, 100.0, e, e))
+
+
+def test_basis_positions_enter_hold_and_exit_before_expiry():
+    at = pd.date_range("2025-01-01", periods=10, freq="D", tz="UTC")
+    spot = pd.Series(100.0, index=at)
+    e = {"A": at[0] + pd.Timedelta(days=60), "B": at[0] + pd.Timedelta(days=8)}
+    futs = pd.DataFrame({"A": [102.0] * 3 + [100.1] * 7, "B": [103.0] * 10}, index=at)
+    w = engines.basis_positions(spot, futs, e, at, 0.08, 0.02, 14, 120, 2, 0.5)
+    # A : base 12 %/an au départ -> tenu ; puis la base tombe sous 2 % -> sortie
+    assert w["A"].iloc[:3].tolist() == [0.5, 0.5, 0.5] and w["A"].iloc[3] == 0.0
+    assert (w["B"] == 0).all()  # trop proche de l'échéance (< 14 j)
+
+
+def test_basis_positions_past_only():
+    at = pd.date_range("2025-01-01", periods=20, freq="D", tz="UTC")
+    spot = pd.Series(np.linspace(100, 110, 20), index=at)
+    e = {"A": at[0] + pd.Timedelta(days=90)}
+    futs = pd.DataFrame({"A": spot.to_numpy() * 1.03}, index=at)
+    base = engines.basis_positions(spot, futs, e, at, 0.08, 0.02, 14, 120, 2, 0.5)
+    f2 = futs.copy()
+    f2.iloc[11:] = 50.0
+    pert = engines.basis_positions(spot, f2, e, at, 0.08, 0.02, 14, 120, 2, 0.5)
+    pd.testing.assert_frame_equal(base.iloc[:11], pert.iloc[:11])

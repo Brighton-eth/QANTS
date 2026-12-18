@@ -72,6 +72,37 @@ COMBO: dict[str, Any] = {
 }
 
 
+TREND2: dict[str, Any] = {
+    "hypothesis": "H-022",
+    "symbols": ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT"],
+    "lookbacks_h": [72, 168, 336, 720],
+    "vol_window_h": 336,
+    "target_vol": 0.15,
+    "cap": 0.75,
+    "gross": 2.0,
+    "buffer": 0.02,
+    "rebalance_h": REBALANCE_H,
+    "execution": "limite simulee (taker en repli)",
+    "seuils": {"sharpe_min": 0.8, "asymetrie_min": 0.0, "perte_max": 0.20},
+    "evaluation": f"{EVAL_START} -> debut bloc final",
+}
+
+BASIS: dict[str, Any] = {
+    "hypothesis": "H-023",
+    "assets": ["BTCUSDT", "ETHUSDT"],
+    "enter_ann": 0.08,
+    "exit_ann": 0.02,
+    "min_days": 14,
+    "max_days": 120,
+    "exit_days": 2,
+    "weight_per_asset": 0.5,
+    "rebalance_h": REBALANCE_H,
+    "execution": "deux jambes au marche : comptant 10 pb, future 5 pb, + spread et glissement",
+    "seuils": {"rendement_min": 0.05, "perte_max": 0.05},
+    "evaluation": f"{EVAL_START} -> debut bloc final",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -378,3 +409,119 @@ def run_final_month(
         f"{pf['max_drawdown']:.1%}) ; moteurs {res['moteurs']}"
     )
     return res
+
+
+# ------------------------------------------------- H-022 tendance renforcée, H-023 base
+
+
+def trend2_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    syms = list(TREND2["symbols"])
+    bars = {k: b[b["ts"] < end] for k, b in xs_data.read_bars(syms).items()}
+    first = max(b["ts"].min() for b in bars.values())
+    idx = pd.date_range(first, end, freq="1h", inclusive="left")
+    p = {f: xs_data.wide(bars, f).reindex(idx)[syms] for f in ("close", "high", "low")}
+    fund = {k: f[f["ts"] < end] for k, f in xs_data.read_funding(syms).items()}
+    fe = portfolio.funding_events(idx, fund)
+    mask = p["close"].notna()
+    at = _decision_times(idx)
+    sc = engines.trend_scores(p["close"], mask, tuple(TREND2["lookbacks_h"]))
+    vol = engines.realized_vol(p["close"], TREND2["vol_window_h"])
+    w = engines.trend_weights(
+        sc.loc[at], vol.loc[at], TREND2["target_vol"], TREND2["cap"], TREND2["gross"]
+    )
+    w = portfolio.apply_buffer(w, TREND2["buffer"])
+    maker, taker, _ = _costs()
+    sims = {
+        "limite": portfolio.simulate_limit(w, p["close"], p["high"], p["low"], fe, maker, taker),
+        "taker": portfolio.simulate(w, p["close"], fe, taker),
+    }
+    return sims, w
+
+
+def run_trend2(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-022", TREND2, f"recherche:{end.date()}")
+    try:
+        sims, w = trend2_sims(end)
+        n = trials.n_trials() + n_trials_extra
+        res = _finish_engine(tid, "H-022", TREND2, sims, n, w, progress)
+        res["exposition_nette_moyenne"] = round(float(w.sum(axis=1).mean()), 3)
+        res["verdict"] = _verdict(res["limite"], TREND2["seuils"])
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H022-tendance-majeures", res, sims)
+    return res
+
+
+def basis_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    from quant.data import xs_quarterly
+
+    q = {k: b[b["ts"] < end] for k, b in xs_quarterly.read().items()}
+    spot_bars = {k: b[b["ts"] < end] for k, b in xs_spot.read(list(BASIS["assets"])).items()}
+    first = min(b["ts"].min() for b in spot_bars.values())
+    idx = pd.date_range(first, end, freq="1h", inclusive="left")
+    spot = xs_data.wide(spot_bars, "close").reindex(idx)
+    futs = xs_data.wide(q, "close").reindex(idx)
+    at = _decision_times(idx)
+    shorts = []
+    for a in BASIS["assets"]:
+        cols = [c for c in futs.columns if c.startswith(f"{a}_")]
+        exp = {c: xs_quarterly.expiry(c) for c in cols}
+        shorts.append(
+            engines.basis_positions(
+                spot[a],
+                futs[cols],
+                exp,
+                at,
+                BASIS["enter_ann"],
+                BASIS["exit_ann"],
+                BASIS["min_days"],
+                BASIS["max_days"],
+                BASIS["exit_days"],
+                BASIS["weight_per_asset"],
+            )
+        )
+    wf = pd.concat(shorts, axis=1)
+    ws = pd.DataFrame(
+        {
+            a: wf[[c for c in wf.columns if c.startswith(f"{a}_")]].sum(axis=1)
+            for a in BASIS["assets"]
+        }
+    )
+    _, taker, spot_cost = _costs()
+    zero = pd.DataFrame(0.0, index=idx, columns=futs.columns)
+    spot_leg = portfolio.simulate(
+        ws, spot, zero.reindex(columns=spot.columns, fill_value=0.0), spot_cost
+    )
+    fut_leg = portfolio.simulate(-wf, futs, zero, taker)
+    return {"taker": spot_leg.add(fut_leg)}, ws
+
+
+def run_basis(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-023", BASIS, f"recherche:{end.date()}")
+    try:
+        sims, ws = basis_sims(end)
+        n = trials.n_trials() + n_trials_extra
+        res = _finish_engine(tid, "H-023", BASIS, sims, n, ws, progress)
+        res["part_du_temps_investi"] = round(float((ws.sum(axis=1) > 0).mean()), 3)
+        res["verdict"] = _verdict(res["taker"], BASIS["seuils"])
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H023-base-trimestrielle", res, sims)
+    return res
+
+
+def _verdict(r: dict[str, Any], seuils: dict[str, float]) -> str:
+    ok = True
+    if "sharpe_min" in seuils:
+        ok &= r["sharpe"] > seuils["sharpe_min"]
+    if "asymetrie_min" in seuils:
+        ok &= r["skew_daily"] > seuils["asymetrie_min"]
+    if "rendement_min" in seuils:
+        ok &= r["ann_return"] > seuils["rendement_min"]
+    if "perte_max" in seuils:
+        ok &= r["max_drawdown"] < seuils["perte_max"]
+    return "valide" if ok else "rejete"

@@ -1,0 +1,67 @@
+{
+  "trial_id": "T-20261218-70ac6b2f",
+  "hypothesis": "H-023",
+  "config": {
+    "hypothesis": "H-023",
+    "assets": [
+      "BTCUSDT",
+      "ETHUSDT"
+    ],
+    "enter_ann": 0.08,
+    "exit_ann": 0.02,
+    "min_days": 14,
+    "max_days": 120,
+    "exit_days": 2,
+    "weight_per_asset": 0.5,
+    "rebalance_h": 8,
+    "execution": "deux jambes au marche : comptant 10 pb, future 5 pb, + spread et glissement",
+    "seuils": {
+      "rendement_min": 0.05,
+      "perte_max": 0.05
+    },
+    "evaluation": "2022-02-01 -> debut bloc final"
+  },
+  "n_trials": 94,
+  "taker": {
+    "sharpe": 2.347,
+    "dsr": 0.98,
+    "ann_return": 0.0517,
+    "ann_vol": 0.022,
+    "max_drawdown": 0.0187,
+    "skew_daily": 2.178,
+    "worst_month": -0.0052,
+    "best_month": 0.0643,
+    "sharpe_by_year": {
+      "2022": 1.88,
+      "2023": 1.1,
+      "2024": 3.39,
+      "2025": 4.26
+    },
+    "gross_ann": 0.0589,
+    "funding_ann": 0.0,
+    "cost_ann": 0.0072,
+    "turnover_daily": 0.023
+  },
+  "taker_depuis_2023": {
+    "sharpe": 2.605,
+    "dsr": 0.972,
+    "ann_return": 0.0653,
+    "ann_vol": 0.0251,
+    "max_drawdown": 0.0187,
+    "skew_daily": 1.848,
+    "worst_month": -0.0052,
+    "best_month": 0.0643,
+    "sharpe_by_year": {
+      "2023": 1.1,
+      "2024": 3.39,
+      "2025": 4.26
+    },
+    "gross_ann": 0.0735,
+    "funding_ann": 0.0,
+    "cost_ann": 0.0082,
+    "turnover_daily": 0.027
+  },
+  "principal": "taker",
+  "part_du_temps_investi": 0.558,
+  "verdict": "valide"
+}

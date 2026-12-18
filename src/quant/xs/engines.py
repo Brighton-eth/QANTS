@@ -112,3 +112,56 @@ def combine(
     turn = shares.diff().abs().mul(gross, axis=1).sum(axis=1).fillna(0.0)
     cost = turn * cost_bp / 1e4
     return pd.DataFrame({"gross": r, "cost": cost, "net": r - cost})
+
+
+def annualized_basis(fut: float, spot: float, t: pd.Timestamp, expiry: pd.Timestamp) -> float:
+    """Prime annualisée d'un future daté sur le comptant (rendement si tenu à l'échéance)."""
+    days = (expiry - t) / pd.Timedelta(days=1)
+    if not (np.isfinite(fut) and np.isfinite(spot)) or spot <= 0 or days <= 0:
+        return float("nan")
+    return float((fut / spot - 1.0) * 365.0 / days)
+
+
+def basis_positions(
+    spot: pd.Series,
+    futs: pd.DataFrame,
+    expiries: dict[str, pd.Timestamp],
+    at: pd.DatetimeIndex,
+    enter: float,
+    exit: float,
+    min_days: float,
+    max_days: float,
+    exit_days: float,
+    weight: float,
+) -> pd.DataFrame:
+    """Cash-and-carry daté, un actif : à chaque décision, garder le contrat tenu tant que sa
+    base reste >= ``exit`` et qu'il reste plus de ``exit_days`` jours ; sinon choisir le
+    contrat (entre ``min_days`` et ``max_days`` jours) à la base la plus haute, s'il dépasse
+    ``enter``. Renvoie le poids du COURT par contrat (le comptant porte la somme)."""
+    if exit > enter:
+        raise ValueError("le seuil de sortie doit être <= au seuil d'entrée")
+    cols = list(futs.columns)
+    sv = spot.reindex(at).to_numpy(dtype="float64")
+    fv = futs.reindex(index=at).to_numpy(dtype="float64")
+    out = np.zeros(fv.shape)
+    held: int | None = None
+    for i, t in enumerate(at):
+        if held is not None:
+            e = expiries[cols[held]]
+            left = (e - t) / pd.Timedelta(days=1)
+            b = annualized_basis(fv[i, held], sv[i], t, e)
+            if left < exit_days or not b >= exit:
+                held = None
+        if held is None:
+            best, best_b = None, enter
+            for j, c in enumerate(cols):
+                left = (expiries[c] - t) / pd.Timedelta(days=1)
+                if not min_days <= left <= max_days:
+                    continue
+                b = annualized_basis(fv[i, j], sv[i], t, expiries[c])
+                if b > best_b:
+                    best, best_b = j, b
+            held = best
+        if held is not None:
+            out[i, held] = weight
+    return pd.DataFrame(out, index=at, columns=cols)

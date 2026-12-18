@@ -1,0 +1,114 @@
+{
+  "trial_id": "T-20261218-75e74978",
+  "hypothesis": "H-022",
+  "config": {
+    "hypothesis": "H-022",
+    "symbols": [
+      "BTCUSDT",
+      "ETHUSDT",
+      "SOLUSDT",
+      "BNBUSDT"
+    ],
+    "lookbacks_h": [
+      72,
+      168,
+      336,
+      720
+    ],
+    "vol_window_h": 336,
+    "target_vol": 0.15,
+    "cap": 0.75,
+    "gross": 2.0,
+    "buffer": 0.02,
+    "rebalance_h": 8,
+    "execution": "limite simulee (taker en repli)",
+    "seuils": {
+      "sharpe_min": 0.8,
+      "asymetrie_min": 0.0,
+      "perte_max": 0.2
+    },
+    "evaluation": "2022-02-01 -> debut bloc final"
+  },
+  "n_trials": 93,
+  "limite": {
+    "sharpe": 1.028,
+    "dsr": 0.306,
+    "ann_return": 0.2065,
+    "ann_vol": 0.2009,
+    "max_drawdown": 0.1313,
+    "skew_daily": 1.511,
+    "worst_month": -0.0805,
+    "best_month": 0.1624,
+    "sharpe_by_year": {
+      "2022": 0.6,
+      "2023": 1.55,
+      "2024": 1.32,
+      "2025": 0.63
+    },
+    "gross_ann": 0.2431,
+    "funding_ann": -0.0144,
+    "cost_ann": 0.0223,
+    "turnover_daily": 0.296
+  },
+  "limite_depuis_2023": {
+    "sharpe": 1.175,
+    "dsr": 0.304,
+    "ann_return": 0.2301,
+    "ann_vol": 0.1959,
+    "max_drawdown": 0.1313,
+    "skew_daily": 1.423,
+    "worst_month": -0.0741,
+    "best_month": 0.1624,
+    "sharpe_by_year": {
+      "2023": 1.55,
+      "2024": 1.32,
+      "2025": 0.63
+    },
+    "gross_ann": 0.2653,
+    "funding_ann": -0.0115,
+    "cost_ann": 0.0237,
+    "turnover_daily": 0.315
+  },
+  "taker": {
+    "sharpe": 0.826,
+    "dsr": 0.181,
+    "ann_return": 0.166,
+    "ann_vol": 0.201,
+    "max_drawdown": 0.1506,
+    "skew_daily": 1.513,
+    "worst_month": -0.0832,
+    "best_month": 0.1586,
+    "sharpe_by_year": {
+      "2022": 0.45,
+      "2023": 1.31,
+      "2024": 1.13,
+      "2025": 0.4
+    },
+    "gross_ann": 0.2507,
+    "funding_ann": -0.0144,
+    "cost_ann": 0.0703,
+    "turnover_daily": 0.296
+  },
+  "taker_depuis_2023": {
+    "sharpe": 0.955,
+    "dsr": 0.184,
+    "ann_return": 0.1872,
+    "ann_vol": 0.1961,
+    "max_drawdown": 0.1506,
+    "skew_daily": 1.423,
+    "worst_month": -0.0791,
+    "best_month": 0.1586,
+    "sharpe_by_year": {
+      "2023": 1.31,
+      "2024": 1.13,
+      "2025": 0.4
+    },
+    "gross_ann": 0.2733,
+    "funding_ann": -0.0115,
+    "cost_ann": 0.0746,
+    "turnover_daily": 0.315
+  },
+  "principal": "limite",
+  "exposition_nette_moyenne": 0.024,
+  "verdict": "valide"
+}

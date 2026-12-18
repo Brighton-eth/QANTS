@@ -999,6 +999,8 @@ def xs_engine_cmd(
         "tendance": xs_engines.run_trend,
         "carry": xs_engines.run_carry,
         "portefeuille": xs_engines.run_combo,
+        "tendance-majeures": xs_engines.run_trend2,
+        "base": xs_engines.run_basis,
     }
     if nom not in runs:
         typer.echo("moteur inconnu : tendance ou carry", err=True)
