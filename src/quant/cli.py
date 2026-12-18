@@ -865,6 +865,22 @@ def xs_model_cmd(
     typer.echo(f"Rapport : {xs_model.OUT}")
 
 
+@xs_app.command("parcours")
+def xs_parcours_cmd(
+    n: Annotated[int, typer.Option(help="Nombre de meilleures et de pires positions")] = 4,
+) -> None:
+    """Meilleures et pires positions de E1 sur les mois déjà lus (illustration, hors registre)."""
+    from quant.reports import xs_parcours
+
+    res = xs_parcours.run(n)
+    for c in res["cases"]:
+        typer.echo(
+            f"{c['kind']:5} {c['symbol']:14} {c['side']:5} {c['entry_bar'][:10]} "
+            f"{c['hours']:4d} h  net {c['net']:+.2%}  prix {c['price_move']:+.0%}"
+        )
+    typer.echo(f"rapport : {xs_parcours.OUT / 'parcours.json'}")
+
+
 @xs_app.command("final")
 def xs_final_cmd(
     mois: Annotated[str, typer.Option(help="Mois du bloc final à lire, ex. 2025-12")],
