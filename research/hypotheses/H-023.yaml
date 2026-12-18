@@ -16,7 +16,7 @@ parametres:
   jours_max: 120
   sortie_jours_avant_echeance: 2
   poids_par_actif: 0.5
-critere_succes: {dsr_min: 0.95, trades_min: 30, sharpe_net_min: 1.0}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
 auteur: claude
 cree_le: 2026-12-18
 statut: brouillon
