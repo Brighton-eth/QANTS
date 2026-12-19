@@ -79,16 +79,30 @@ def allocate(
     window_d: int = 90,
     caps: dict[str, float] | None = None,
     min_obs: int = 30,
+    vol_floor: float | None = None,
+    idle_days: int | None = None,
 ) -> pd.DataFrame:
     """Parts de capital par moteur, chaque jour, inversement proportionnelles à la
     volatilité des ``window_d`` jours PRÉCÉDENTS (jour t exclu). Somme = 1, aucun levier
-    ajouté. Un moteur plafonné cède l'excédent aux autres, au prorata."""
+    ajouté. Un moteur plafonné cède l'excédent aux autres, au prorata.
+
+    ``vol_floor`` (vol journalière) : plancher de la vol utilisée. ``idle_days`` : un moteur
+    sans rendement de plus de 1e-8 (bruit de calcul) sur ces jours précédents est à l'arrêt
+    et reçoit 0 ; si tous sont à l'arrêt, tout reste en liquidités (H-032)."""
     vol = returns.shift(1).rolling(window_d, min_periods=min_obs).std()
+    if vol_floor is not None:
+        vol = vol.clip(lower=vol_floor)
     inv = (1.0 / vol).replace([np.inf, -np.inf], np.nan)
+    if idle_days is not None:
+        active = (returns.shift(1).abs() > 1e-8).rolling(idle_days, min_periods=1).max() > 0
+        inv = inv.where(active)
     caps = caps or {}
     rows = []
     for t in returns.index:
         x = inv.loc[t].dropna()
+        if x.empty and idle_days is not None and vol.loc[t].notna().all():
+            rows.append(pd.Series(0.0, index=returns.columns))
+            continue
         if x.empty:
             rows.append(pd.Series(1.0 / returns.shape[1], index=returns.columns))
             continue

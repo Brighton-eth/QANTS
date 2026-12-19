@@ -14,7 +14,7 @@ etiquette: {type: rendement_vol, horizon_min: 1440}
 parametres:
   allocation: parts ∝ 1 / max(vol 90 j précédents, plancher), somme 1, sans levier ajouté
   plancher_vol_annuelle: 0.02
-  moteur_a_l_arret: aucun rendement non nul sur les 3 jours précédents -> part 0, capital redistribué
+  moteur_a_l_arret: aucun rendement de plus de 1e-8 en valeur absolue (bruit de calcul) sur les 3 jours précédents -> part 0, capital redistribué
   plafonds: {carry: 0.3333, base: 0.6}
   cout_reallocation: taker perp × levier brut du moteur (2 chacun)
   lecture: mois par mois dès 2026-07, dans l'ordre, une fois par mois

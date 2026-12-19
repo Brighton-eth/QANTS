@@ -257,3 +257,37 @@ def test_final_engine_month_refuses_without_confirm(monkeypatch):
     monkeypatch.setattr("quant.lab.final.openings", lambda hyp: [])
     with pytest.raises(FinalBlockLocked):
         xs_engines.run_final_engine_month("portefeuille-v2", "2026-06", confirm=False)
+
+
+def test_allocate_idle_engine_gets_nothing_and_floor_caps_share():
+    idx = pd.date_range("2024-01-01", periods=200, freq="D", tz="UTC")
+    rng = np.random.default_rng(0)
+    r = pd.DataFrame(
+        {"a": rng.normal(0, 0.01, 200), "b": rng.normal(0, 0.001, 200), "c": 0.0}, index=idx
+    )
+    r.loc[r.index[-105:], "b"] = rng.normal(0, 1e-10, 105)  # b à l'arrêt : bruit de calcul seul
+    old = engines.allocate(r, 90)
+    assert old["b"].iloc[-1] > 0.99  # défaut d'H-026 : tout sur le moteur à l'arrêt
+    new = engines.allocate(r, 90, vol_floor=0.02 / np.sqrt(365), idle_days=3)
+    assert new["b"].iloc[-1] == 0 and new["c"].iloc[-1] == 0
+    assert np.isclose(new["a"].iloc[-1], 1.0)
+    early = new.iloc[80]  # b actif : plancher -> part bornée
+    assert 0 < early["b"] < 0.99 and np.isclose(early.sum(), 1.0)
+
+
+def test_allocate_all_idle_stays_in_cash():
+    idx = pd.date_range("2024-01-01", periods=120, freq="D", tz="UTC")
+    r = pd.DataFrame({"a": 0.0, "b": 0.0}, index=idx)
+    r.iloc[:40] = 0.001 * np.sin(np.arange(40))[:, None]
+    out = engines.allocate(r, 30, min_obs=10, vol_floor=1e-4, idle_days=3)
+    assert (out.iloc[-1] == 0).all()
+
+
+def test_corrected_portfolio_reads_from_july():
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines, xs_final
+
+    _, first, _, _ = xs_engines.FINAL_ENGINES["portefeuille-v3"]
+    assert first == "2026-07"
+    with pytest.raises(FinalBlockLocked):
+        xs_final.check_order("2026-06", set(), first)  # juin déjà lu pour H-026 : jamais pour H-032

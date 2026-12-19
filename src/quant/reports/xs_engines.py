@@ -981,22 +981,52 @@ def combo2_returns(end: pd.Timestamp) -> pd.DataFrame:
     return r[r.index < end]
 
 
-def combo2_portfolio(r: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    shares = engines.allocate(r, COMBO2["window_d"], COMBO2["caps"])
+def combo2_portfolio(
+    r: pd.DataFrame, cfg: dict[str, Any] | None = None
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    cfg = cfg or COMBO2
+    floor = cfg.get("plancher_vol_annuelle")
+    shares = engines.allocate(
+        r,
+        cfg["window_d"],
+        cfg["caps"],
+        vol_floor=floor / np.sqrt(365) if floor else None,
+        idle_days=cfg.get("jours_arret"),
+    )
     _, taker, _ = _costs()
-    out = engines.combine(r, shares, pd.Series(COMBO2["levier_brut_moteurs"]), taker)
+    out = engines.combine(r, shares, pd.Series(cfg["levier_brut_moteurs"]), taker)
     return out, shares
 
 
-def run_combo2(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
-    """H-026 sur la recherche (référence avant les lectures mensuelles)."""
+# H-032 : H-026 avec allocation corrigée après la lecture de juin 2026 (jugé dès juillet).
+COMBO3: dict[str, Any] = {
+    **COMBO2,
+    "hypothesis": "H-032",
+    "allocation": "parts inverses a max(vol 90 j precedents, plancher), moteurs a l'arret exclus",
+    "plancher_vol_annuelle": 0.02,
+    "jours_arret": 3,
+    "caps": {"carry": 1 / 3, "base": 0.6},
+    "seuils_finaux": {"sharpe_min": 1.0, "perte_max": 0.15, "mois_gagnants_min": "4 sur 5"},
+}
+COMBO3_FIRST_MONTH = "2026-07"
+
+
+def run_combo2(
+    n_trials_extra: int = 0,
+    progress: Callable[[str], None] = print,
+    cfg: dict[str, Any] | None = None,
+    tag: str = "H026-portefeuille-v2",
+) -> dict[str, Any]:
+    """H-026 (ou H-032 avec ``cfg=COMBO3``) sur la recherche, avant les lectures mensuelles."""
+    cfg = cfg or COMBO2
+    hyp = cfg["hypothesis"]
     r = combo2_research_returns()
     data_hash = trials.config_hash({"cols": list(r.columns), "n": len(r), "end": str(r.index[-1])})
-    tid = trials.start("H-026", COMBO2, data_hash)
+    tid = trials.start(hyp, cfg, data_hash)
     try:
-        out, shares = combo2_portfolio(r)
+        out, shares = combo2_portfolio(r, cfg)
         n = trials.n_trials() + n_trials_extra
-        res: dict[str, Any] = {"trial_id": tid, "hypothesis": "H-026", "config": COMBO2}
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": hyp, "config": cfg}
         res["portefeuille"] = _daily_stats(out["net"], n)
         d = out["net"]
         m = (1 + d).groupby(pd.DatetimeIndex(d.index).strftime("%Y-%m")).prod() - 1
@@ -1006,8 +1036,9 @@ def run_combo2(n_trials_extra: int = 0, progress: Callable[[str], None] = print)
         res["correlations"] = r.corr().round(3).to_dict()
         p = res["portefeuille"]
         trials.finish(tid, "done", sharpe_net=p["sharpe"], dsr=p["dsr"], n_trades=len(out))
+        res["part_moyenne_liquidites"] = round(float(1 - shares.sum(axis=1).mean()), 3)
         progress(
-            f"H-026 : Sharpe {p['sharpe']}, rendement {p['ann_return']:.1%}/an, perte max "
+            f"{hyp} : Sharpe {p['sharpe']}, rendement {p['ann_return']:.1%}/an, perte max "
             f"{p['max_drawdown']:.1%}, pire mois {p['worst_month']:.1%}, mois gagnants "
             f"{p['mois_gagnants']}, parts {res['parts_moyennes']}"
         )
@@ -1015,13 +1046,15 @@ def run_combo2(n_trials_extra: int = 0, progress: Callable[[str], None] = print)
         trials.finish(tid, "failed")
         raise
     OUT.mkdir(parents=True, exist_ok=True)
-    (OUT / "rapport-H026-portefeuille-v2.json").write_text(
-        json.dumps(res, indent=2, ensure_ascii=False)
-    )
+    (OUT / f"rapport-{tag}.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
     pd.concat([out["net"].rename("portefeuille"), r, shares.add_prefix("part_")], axis=1).to_csv(
-        OUT / "rendements-H026-portefeuille-v2.csv"
+        OUT / f"rendements-{tag}.csv"
     )
     return res
+
+
+def run_combo3(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    return run_combo2(n_trials_extra, progress, COMBO3, "H032-portefeuille-v3")
 
 
 def _month_stats(d: pd.Series) -> dict[str, Any]:
@@ -1035,10 +1068,12 @@ def _month_stats(d: pd.Series) -> dict[str, Any]:
     }
 
 
-def combo2_month(start: pd.Timestamp, end: pd.Timestamp) -> dict[str, Any]:
-    """Mois [start, end) du portefeuille H-026 (calcul seul, sans inscription)."""
+def combo2_month(
+    start: pd.Timestamp, end: pd.Timestamp, cfg: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Mois [start, end) du portefeuille H-026 ou H-032 (calcul seul, sans inscription)."""
     r = combo2_returns(end)
-    out, shares = combo2_portfolio(r)
+    out, shares = combo2_portfolio(r, cfg)
     sel = (out.index >= start.floor("D")) & (out.index < end)
     return {
         "portefeuille": _month_stats(out.loc[sel, "net"]),
@@ -1074,6 +1109,7 @@ def listings_stop_month(start: pd.Timestamp, end: pd.Timestamp) -> dict[str, Any
 FINAL_ENGINES: dict[str, tuple[str, str, dict[str, Any], str]] = {
     "portefeuille-v2": ("H-026", COMBO2_FIRST_MONTH, COMBO2, "H026"),
     "cotations-stop": ("H-031", LISTINGS_STOP_FIRST_MONTH, LISTINGS_STOP, "H031"),
+    "portefeuille-v3": ("H-032", COMBO3_FIRST_MONTH, COMBO3, "H032"),
 }
 
 
@@ -1088,7 +1124,12 @@ def run_final_engine_month(
     hyp, first_month, cfg, tag = FINAL_ENGINES[name]
     opened = {str(o.get("mois")) for o in final.openings(hyp) if o.get("mois")}
     xs_final.check_order(month, opened, first_month)
-    compute = combo2_month if name == "portefeuille-v2" else listings_stop_month
+    computes: dict[str, Callable[[pd.Timestamp, pd.Timestamp], dict[str, Any]]] = {
+        "portefeuille-v2": lambda a, b: combo2_month(a, b, COMBO2),
+        "portefeuille-v3": lambda a, b: combo2_month(a, b, COMBO3),
+        "cotations-stop": listings_stop_month,
+    }
+    compute = computes[name]
     tid = final.unlock(
         hyp, {**cfg, "mois": month, "protocole": "mensuel, conception figee"}, confirm=confirm
     )

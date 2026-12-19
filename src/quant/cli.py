@@ -1040,6 +1040,7 @@ def xs_engine_cmd(
         "nouvelles-cotations": xs_engines.run_listings,
         "cotations-stop": xs_engines.run_listings_stop,
         "portefeuille-v2": xs_engines.run_combo2,
+        "portefeuille-v3": xs_engines.run_combo3,
     }
     if nom not in runs:
         typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)
@@ -1050,7 +1051,9 @@ def xs_engine_cmd(
 
 @xs_app.command("final-moteur")
 def xs_final_engine_cmd(
-    nom: Annotated[str, typer.Argument(help="portefeuille-v2 (H-026) ou cotations-stop (H-031)")],
+    nom: Annotated[
+        str, typer.Argument(help="portefeuille-v2 (H-026), portefeuille-v3 (H-032), cotations-stop")
+    ],
     mois: Annotated[str, typer.Option(help="Mois du bloc final, ex. 2026-06")],
     confirm: Annotated[bool, typer.Option("--confirm", help="Demande explicite")] = False,
 ) -> None:
