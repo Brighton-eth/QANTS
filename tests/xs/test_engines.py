@@ -234,3 +234,26 @@ def test_simulate_held_charges_turnover_and_funding():
     assert np.isclose(out["gross"].sum(), -0.5 * 0.02 + 0.5 * 0.04)
     assert np.isclose(out["cost"].sum(), 1.0 * 10 / 1e4)
     assert np.isclose(out["funding"].sum(), 0.5 * 0.001)
+
+
+def test_frozen_v2_and_h031_read_from_june_in_order():
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines, xs_final
+
+    for name in ("portefeuille-v2", "cotations-stop"):
+        _, first, _, _ = xs_engines.FINAL_ENGINES[name]
+        assert first == "2026-06"
+        xs_final.check_order("2026-06", set(), first)
+        with pytest.raises(FinalBlockLocked):
+            xs_final.check_order("2026-07", set(), first)
+        with pytest.raises(FinalBlockLocked):
+            xs_final.check_order("2026-05", set(), first)
+
+
+def test_final_engine_month_refuses_without_confirm(monkeypatch):
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines
+
+    monkeypatch.setattr("quant.lab.final.openings", lambda hyp: [])
+    with pytest.raises(FinalBlockLocked):
+        xs_engines.run_final_engine_month("portefeuille-v2", "2026-06", confirm=False)

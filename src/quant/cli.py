@@ -984,15 +984,39 @@ def xs_replay_cmd(
 def xs_spot_cmd(
     top: Annotated[int, typer.Option(help="Contrats entrés au moins une fois dans ce top")] = 30,
     workers: Annotated[int, typer.Option(help="Téléchargements en parallèle")] = 8,
+    jusqua: Annotated[
+        str | None, typer.Option(help="Dernier mois inclus (AAAA-MM), bloc final lu compris")
+    ] = None,
 ) -> None:
     """Barres 1 h du comptant des contrats du top N (jambe longue du carry, H-019)."""
+    import pandas as pd
+
+    from quant import settings
     from quant.data import xs_spot
     from quant.lab.split import final_block_start
     from quant.reports import xs_model
 
-    _, mask, _ = xs_model.load_panel(top, final_block_start())
-    done = xs_spot.ingest(list(mask.columns[mask.any()]), workers=workers, progress=typer.echo)
+    end = final_block_start()
+    months = None
+    if jusqua:
+        end = (pd.Period(jusqua, "M") + 1).to_timestamp().tz_localize("UTC")
+        months = (settings.instruments().period.start, jusqua)
+    _, mask, _ = xs_model.load_panel(top, end)
+    done = xs_spot.ingest(
+        list(mask.columns[mask.any()]), months=months, workers=workers, progress=typer.echo
+    )
     typer.echo(f"{len(done)} paires comptant")
+
+
+@xs_app.command("trimestriels")
+def xs_quarterly_cmd(
+    jusqua: Annotated[str, typer.Option(help="Dernier mois inclus (AAAA-MM)")] = "2025-12",
+) -> None:
+    """Barres 1 h des futures trimestriels BTC et ETH (moteur base, H-023)."""
+    from quant.data import xs_quarterly
+
+    done = xs_quarterly.ingest(last="261231", months=("2021-10", jusqua), progress=typer.echo)
+    typer.echo(f"{len(done)} contrats trimestriels")
 
 
 @xs_app.command("moteur")
@@ -1015,12 +1039,33 @@ def xs_engine_cmd(
         "ecart-funding": xs_engines.run_spread,
         "nouvelles-cotations": xs_engines.run_listings,
         "cotations-stop": xs_engines.run_listings_stop,
+        "portefeuille-v2": xs_engines.run_combo2,
     }
     if nom not in runs:
         typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)
         raise typer.Exit(1)
     runs[nom](n_trials_extra=essais_hors_registre, progress=typer.echo)
     typer.echo(f"Rapport : {xs_engines.OUT}")
+
+
+@xs_app.command("final-moteur")
+def xs_final_engine_cmd(
+    nom: Annotated[str, typer.Argument(help="portefeuille-v2 (H-026) ou cotations-stop (H-031)")],
+    mois: Annotated[str, typer.Option(help="Mois du bloc final, ex. 2026-06")],
+    confirm: Annotated[bool, typer.Option("--confirm", help="Demande explicite")] = False,
+) -> None:
+    """Bloc final d'H-026 ou d'H-031, un mois, dans l'ordre, une seule fois."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines
+
+    if nom not in xs_engines.FINAL_ENGINES:
+        typer.echo(f"inconnu ; choix : {', '.join(xs_engines.FINAL_ENGINES)}", err=True)
+        raise typer.Exit(1)
+    try:
+        xs_engines.run_final_engine_month(nom, mois, confirm=confirm, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
 
 
 @xs_app.command("final-portefeuille")

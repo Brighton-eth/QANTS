@@ -170,6 +170,9 @@ LISTINGS_STOP: dict[str, Any] = {
     "stop": "ordre stop d'achat a entree x 1,30 sur le plus haut horaire, rempli a "
     "max(stop, ouverture) x 1,005",
     "execution": "marche (taker) a l'entree et a l'echeance, ordre stop pour la coupure",
+    # Précision du 19/12/2026 avant toute lecture 2026 : l'intuition porte sur les jetons
+    # (flottant, déblocages) ; Binance cote des actions et matières premières en 2026.
+    "exclus": "non crypto (universe.NON_CRYPTO)",
 }
 
 
@@ -810,15 +813,14 @@ def listings_stop_sims(
     end: pd.Timestamp,
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
     """H-031 : poids tenus et rendements avec ordre stop, données tronquées à ``end``."""
-    from quant.xs.universe import EXCLUDED
+    from quant.xs.universe import EXCLUDED, NON_CRYPTO
 
     cfg = LISTINGS_STOP
     after = pd.Timestamp(cfg["listed_after"], tz="UTC")
     hedge = cfg["hedge"]
     firsts = xs_data.first_bar_times()
-    syms = [
-        str(s) for s, t in firsts.items() if after <= t < end and s not in EXCLUDED and s != hedge
-    ]
+    out = EXCLUDED | NON_CRYPTO
+    syms = [str(s) for s, t in firsts.items() if after <= t < end and s not in out and s != hedge]
     bars = {k: b[b["ts"] < end] for k, b in xs_data.read_bars([*syms, hedge]).items()}
     idx = pd.date_range(after, end, freq="1h", inclusive="left")
     f = {x: xs_data.wide(bars, x).reindex(idx) for x in ("close", "high", "open")}
@@ -919,4 +921,189 @@ def run_listings_stop(
         raise
     _write("H031-cotations-stop", res, sims)
     tr.to_csv(OUT / "positions-H031-cotations-stop.csv", index=False)
+    return res
+
+
+# ------------------------------------------- H-026 portefeuille figé v2 et suivi de H-031
+
+COMBO2: dict[str, Any] = {
+    "hypothesis": "H-026",
+    "moteurs": {"tendance": "H-022 limite", "base": "H-023 taker", "carry": "H-019 taker"},
+    "allocation": "parts de capital inverses a la vol des 90 jours precedents, somme 1",
+    "window_d": 90,
+    "caps": {"carry": 1 / 3},
+    "levier_brut_moteurs": {"tendance": 2.0, "base": 2.0, "carry": 2.0},
+    "cout_reallocation": "taker perp",
+    "seuils_finaux": {"sharpe_min": 1.0, "perte_max": 0.15, "mois_gagnants_min": "4 sur 6"},
+    "evaluation": f"{EVAL_START} -> debut bloc final",
+}
+COMBO2_FIRST_MONTH = "2026-06"  # décision du 19/12/2026
+LISTINGS_STOP_FIRST_MONTH = "2026-06"  # H-031 suivi à part, hors portefeuille
+
+
+def combo2_research_returns() -> pd.DataFrame:
+    """Rendements journaliers nets des trois moteurs sur la recherche (rapports déjà écrits)."""
+
+    def col(tag: str, c: str) -> pd.Series:
+        return pd.read_csv(OUT / f"rendements-{tag}.csv", index_col=0, parse_dates=True)[c]
+
+    r = pd.concat(
+        {
+            "tendance": col("H022-tendance-majeures", "limite"),
+            "base": col("H023-base-trimestrielle", "taker"),
+            "carry": col("H019-carry", "taker"),
+        },
+        axis=1,
+        sort=True,
+    )
+    return r.dropna()
+
+
+def combo2_returns(end: pd.Timestamp) -> pd.DataFrame:
+    """Rendements journaliers nets des trois moteurs recalculés sur les données < ``end``."""
+    first = pd.Timestamp(EVAL_START, tz="UTC")
+    t_sims, _ = trend2_sims(end)
+    b_sims, _ = basis_sims(end)
+    c_sims, _, _ = carry_sims(end)
+
+    def daily_net(sim: pd.DataFrame) -> pd.Series:
+        return xm.daily(sim[sim.index >= first]["net"])
+
+    r = pd.concat(
+        {
+            "tendance": daily_net(t_sims["limite"]),
+            "base": daily_net(b_sims["taker"]),
+            "carry": daily_net(c_sims["taker"]),
+        },
+        axis=1,
+        sort=True,
+    ).dropna()
+    return r[r.index < end]
+
+
+def combo2_portfolio(r: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    shares = engines.allocate(r, COMBO2["window_d"], COMBO2["caps"])
+    _, taker, _ = _costs()
+    out = engines.combine(r, shares, pd.Series(COMBO2["levier_brut_moteurs"]), taker)
+    return out, shares
+
+
+def run_combo2(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    """H-026 sur la recherche (référence avant les lectures mensuelles)."""
+    r = combo2_research_returns()
+    data_hash = trials.config_hash({"cols": list(r.columns), "n": len(r), "end": str(r.index[-1])})
+    tid = trials.start("H-026", COMBO2, data_hash)
+    try:
+        out, shares = combo2_portfolio(r)
+        n = trials.n_trials() + n_trials_extra
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": "H-026", "config": COMBO2}
+        res["portefeuille"] = _daily_stats(out["net"], n)
+        d = out["net"]
+        m = (1 + d).groupby(pd.DatetimeIndex(d.index).strftime("%Y-%m")).prod() - 1
+        res["portefeuille"]["mois_gagnants"] = f"{int((m > 0).sum())}/{len(m)}"
+        res["seuls"] = {k: _daily_stats(r[k], n) for k in r.columns}
+        res["parts_moyennes"] = {k: round(float(v), 3) for k, v in shares.mean().items()}
+        res["correlations"] = r.corr().round(3).to_dict()
+        p = res["portefeuille"]
+        trials.finish(tid, "done", sharpe_net=p["sharpe"], dsr=p["dsr"], n_trades=len(out))
+        progress(
+            f"H-026 : Sharpe {p['sharpe']}, rendement {p['ann_return']:.1%}/an, perte max "
+            f"{p['max_drawdown']:.1%}, pire mois {p['worst_month']:.1%}, mois gagnants "
+            f"{p['mois_gagnants']}, parts {res['parts_moyennes']}"
+        )
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "rapport-H026-portefeuille-v2.json").write_text(
+        json.dumps(res, indent=2, ensure_ascii=False)
+    )
+    pd.concat([out["net"].rename("portefeuille"), r, shares.add_prefix("part_")], axis=1).to_csv(
+        OUT / "rendements-H026-portefeuille-v2.csv"
+    )
+    return res
+
+
+def _month_stats(d: pd.Series) -> dict[str, Any]:
+    rep = metrics.evaluate(d, 365, 1)
+    return {
+        "return": round(float(np.prod(1 + d.to_numpy()) - 1), 4),
+        "sharpe": round(rep.sharpe_annual, 2),
+        "max_drawdown": round(rep.max_drawdown, 4),
+        "days": len(d),
+        "daily": {f"{k:%Y-%m-%d}": round(float(v), 5) for k, v in d.items()},
+    }
+
+
+def combo2_month(start: pd.Timestamp, end: pd.Timestamp) -> dict[str, Any]:
+    """Mois [start, end) du portefeuille H-026 (calcul seul, sans inscription)."""
+    r = combo2_returns(end)
+    out, shares = combo2_portfolio(r)
+    sel = (out.index >= start.floor("D")) & (out.index < end)
+    return {
+        "portefeuille": _month_stats(out.loc[sel, "net"]),
+        "moteurs": {
+            k: round(float(np.prod(1 + r.loc[sel, k].to_numpy()) - 1), 4) for k in r.columns
+        },
+        "parts_debut_mois": {k: round(float(v), 3) for k, v in shares.loc[sel].iloc[0].items()},
+        "cout_reallocation": round(float(out.loc[sel, "cost"].sum()), 5),
+    }
+
+
+def listings_stop_month(start: pd.Timestamp, end: pd.Timestamp) -> dict[str, Any]:
+    """Mois [start, end) de H-031 (calcul seul, sans inscription)."""
+    sims, held, ret = listings_stop_sims(end)
+    sim = sims["taker"]
+    d = xm.daily(sim["net"])
+    d = d[(d.index >= start.floor("D")) & (d.index < end)]
+    tr = held_trades(held, ret, LISTINGS_STOP["hedge"], LISTINGS_STOP["hold_h"])
+    live = tr[(tr["entree"] < end) & (tr["entree"] + pd.to_timedelta(tr["heures"], "h") > start)]
+    shorts = held.drop(columns=LISTINGS_STOP["hedge"])
+    g = shorts[(shorts.index >= start) & (shorts.index < end)].abs().sum(axis=1)
+    return {
+        "portefeuille": _month_stats(d),
+        "positions_actives": int(len(live)),
+        "positions_ouvertes_dans_le_mois": int((live["entree"] >= start).sum()),
+        "brut_court_moyen": round(float(g.mean()), 3),
+        "funding": round(
+            float(sim.loc[(sim.index >= start) & (sim.index < end), "funding"].sum()), 5
+        ),
+    }
+
+
+FINAL_ENGINES: dict[str, tuple[str, str, dict[str, Any], str]] = {
+    "portefeuille-v2": ("H-026", COMBO2_FIRST_MONTH, COMBO2, "H026"),
+    "cotations-stop": ("H-031", LISTINGS_STOP_FIRST_MONTH, LISTINGS_STOP, "H031"),
+}
+
+
+def run_final_engine_month(
+    name: str, month: str, *, confirm: bool, progress: Callable[[str], None] = print
+) -> dict[str, Any]:
+    """Lecture mensuelle à l'aveugle d'H-026 ou d'H-031 : dans l'ordre, une seule fois,
+    inscrite au registre AVANT le calcul. Seul le mois ``month`` est jugé."""
+    from quant.lab import final
+    from quant.reports import xs_final
+
+    hyp, first_month, cfg, tag = FINAL_ENGINES[name]
+    opened = {str(o.get("mois")) for o in final.openings(hyp) if o.get("mois")}
+    xs_final.check_order(month, opened, first_month)
+    compute = combo2_month if name == "portefeuille-v2" else listings_stop_month
+    tid = final.unlock(
+        hyp, {**cfg, "mois": month, "protocole": "mensuel, conception figee"}, confirm=confirm
+    )
+    try:
+        start, end = xs_final.bounds(month)
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": hyp, "mois": month}
+        res.update(compute(start, end))
+        pf = res["portefeuille"]
+        trials.finish(tid, "done", sharpe_net=pf["sharpe"], n_trades=pf["days"])
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    (OUT / f"final-{month}-{tag}.json").write_text(json.dumps(res, indent=2, ensure_ascii=False))
+    progress(
+        f"{month} {hyp} : {pf['return']:+.2%} (Sharpe {pf['sharpe']}, perte max "
+        f"{pf['max_drawdown']:.1%}) ; {res.get('moteurs', '')}"
+    )
     return res

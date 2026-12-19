@@ -9,7 +9,7 @@ intuition: >
   ordre : rempli au prix du stop (ou à l'ouverture si le prix saute au-dessus) plus 0,5 % de
   glissement. Taille divisée par deux pour viser une perte max sous 20 %.
 famille: moteur_evenement
-instruments: [perpétuels USDT-M Binance cotés après le 2022-03-01, BTCUSDT perp]
+instruments: [perpétuels USDT-M Binance cotés après le 2022-03-01, hors non crypto (universe.NON_CRYPTO), BTCUSDT perp]
 features: [âge de cotation en heures, plus haut horaire depuis l'entrée]
 etiquette: {type: rendement_vol, horizon_min: 1440}  # schéma : 1 jour max ; détention dans parametres.duree_h
 parametres:
@@ -27,6 +27,8 @@ parametres:
   seuils: {sharpe_min: 1.0, perte_max: 0.20}
   # Ajout du 19/12/2026 (choix de l'utilisateur), avant toute donnée 2026 : rejeté sur la recherche
   # (perte max 20,1 %), suivi à part, hors portefeuille, mois par mois dès 2026-06.
+  # Précision du 19/12/2026, avant toute lecture 2026 : actions, ETF et matières premières exclus
+  # (Binance en cote une centaine au 1er semestre 2026 ; l'intuition porte sur les jetons).
   observation: {premier_mois: 2026-06, entree_au_portefeuille: Sharpe > 1 et perte max < 20 % sur juin-novembre 2026}
 critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
 auteur: claude

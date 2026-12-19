@@ -1,5 +1,5 @@
 {
-  "trial_id": "T-20261219-8d04eef5",
+  "trial_id": "T-20261219-409cd1af",
   "hypothesis": "H-031",
   "config": {
     "hypothesis": "H-031",
@@ -21,61 +21,62 @@
     "evaluation": "2022-06-01 -> debut bloc final",
     "stop_slip": 0.005,
     "prix_entree": "cloture de la barre suivant la decision",
-    "stop": "ordre stop d'achat a entree x 1,30 sur le plus haut horaire, rempli a max(stop, ouverture) x 1,005"
+    "stop": "ordre stop d'achat a entree x 1,30 sur le plus haut horaire, rempli a max(stop, ouverture) x 1,005",
+    "exclus": "non crypto (universe.NON_CRYPTO)"
   },
-  "n_trials": 99,
+  "n_trials": 100,
   "taker": {
-    "sharpe": 1.19,
-    "dsr": 0.382,
-    "ann_return": 0.2919,
-    "ann_vol": 0.2452,
+    "sharpe": 1.166,
+    "dsr": 0.363,
+    "ann_return": 0.2859,
+    "ann_vol": 0.2453,
     "max_drawdown": 0.201,
-    "skew_daily": 0.817,
+    "skew_daily": 0.815,
     "worst_month": -0.1049,
     "best_month": 0.2626,
     "sharpe_by_year": {
       "2022": 0.25,
       "2023": 0.61,
       "2024": 1.33,
-      "2025": 1.77
+      "2025": 1.71
     },
-    "gross_ann": 0.3136,
-    "funding_ann": -0.0108,
+    "gross_ann": 0.3082,
+    "funding_ann": -0.0112,
     "cost_ann": 0.0111,
     "turnover_daily": 0.047
   },
   "taker_depuis_2023": {
-    "sharpe": 1.303,
-    "dsr": 0.381,
-    "ann_return": 0.3455,
+    "sharpe": 1.276,
+    "dsr": 0.362,
+    "ann_return": 0.3383,
     "ann_vol": 0.2652,
     "max_drawdown": 0.201,
-    "skew_daily": 0.753,
+    "skew_daily": 0.751,
     "worst_month": -0.1049,
     "best_month": 0.2626,
     "sharpe_by_year": {
       "2023": 0.61,
       "2024": 1.33,
-      "2025": 1.77
+      "2025": 1.71
     },
-    "gross_ann": 0.3685,
-    "funding_ann": -0.0103,
+    "gross_ann": 0.362,
+    "funding_ann": -0.0109,
     "cost_ann": 0.0128,
     "turnover_daily": 0.054
   },
   "principal": "taker",
   "mois_gagnants": "28/43",
-  "positions": 411,
+  "positions": 414,
   "brut_court_moyen": 0.244,
   "part_du_temps_investi": 0.914,
   "motifs": {
-    "duree": 222,
-    "stop_ou_retrait": 189
+    "duree": 223,
+    "stop_ou_retrait": 191
   },
   "court_couvert": {
-    "moyenne": 0.0716,
-    "mediane": 0.1142,
-    "gagnants": 0.545,
+    "moyenne": 0.0704,
+    "mediane": 0.1154,
+    "gagnants": 0.543,
     "pire": -0.4812,
     "meilleur": 0.8765
   },
