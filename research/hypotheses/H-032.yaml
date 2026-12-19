@@ -1,0 +1,25 @@
+# Rédigé le 19/12/2026 APRÈS la lecture de juin 2026 d'H-026 : variante a posteriori, jugée
+# seulement sur les mois suivants (juillet 2026 et après), jamais sur juin.
+id: H-032
+titre: Portefeuille v2 avec allocation corrigée (moteurs à l'arrêt exclus, plancher de vol)
+intuition: >
+  En juin 2026, H-026 a placé tout le capital sur le moteur base, à l'arrêt depuis mars : sa vol
+  sur 90 jours valait presque zéro, donc son inverse était énorme. Un moteur sans position ne
+  doit recevoir aucun capital, et la vol utilisée doit avoir un plancher pour qu'aucun moteur
+  ne prenne tout par accident de calcul.
+famille: portefeuille
+instruments: [mêmes moteurs qu'H-026 (H-022, H-023, H-019), configurations inchangées]
+features: [rendements journaliers nets des trois moteurs]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  allocation: parts ∝ 1 / max(vol 90 j précédents, plancher), somme 1, sans levier ajouté
+  plancher_vol_annuelle: 0.02
+  moteur_a_l_arret: aucun rendement non nul sur les 3 jours précédents -> part 0, capital redistribué
+  plafonds: {carry: 0.3333, base: 0.6}
+  cout_reallocation: taker perp × levier brut du moteur (2 chacun)
+  lecture: mois par mois dès 2026-07, dans l'ordre, une fois par mois
+  seuils_finaux: {sharpe_min: 1.0, perte_max: 0.15, mois_gagnants_min: 4 sur 5}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon
