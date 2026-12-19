@@ -168,3 +168,33 @@ def basis_positions(
         if held is not None:
             out[i, held] = weight
     return pd.DataFrame(out, index=at, columns=cols)
+
+
+def venue_spread_state(
+    fund_a_h: pd.Series,
+    fund_b_h: pd.Series,
+    window_h: int,
+    enter_ann: float,
+    exit_ann: float,
+) -> pd.Series:
+    """Écart de funding entre deux plateformes (H-027), par barre horaire.
+
+    ``fund_*_h`` : funding payé dans chaque barre (somme des règlements, 0 sans règlement).
+    Écart annualisé = (somme A − somme B) sur les ``window_h`` dernières barres × 8760 /
+    ``window_h``. On entre quand |écart| dépasse ``enter_ann`` et on sort quand il passe
+    sous ``exit_ann`` ou change de signe. Sortie : +1 = court A et long B, −1 = l'inverse.
+    """
+    a = fund_a_h.fillna(0.0).rolling(window_h, min_periods=window_h).sum()
+    b = fund_b_h.reindex(fund_a_h.index).fillna(0.0).rolling(window_h, min_periods=window_h).sum()
+    spread = ((a - b) * HOURS_PER_YEAR / window_h).to_numpy()
+    out = np.zeros(len(spread))
+    cur = 0.0
+    for i, x in enumerate(spread):
+        if np.isnan(x):
+            cur = 0.0
+        elif cur == 0.0 and abs(x) > enter_ann:
+            cur = float(np.sign(x))
+        elif cur != 0.0 and (abs(x) < exit_ann or np.sign(x) != cur):
+            cur = 0.0
+        out[i] = cur
+    return pd.Series(out, index=fund_a_h.index)

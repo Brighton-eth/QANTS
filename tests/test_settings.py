@@ -19,6 +19,7 @@ def test_repo_configs_are_valid() -> None:
         "dukascopy",
         "oanda",
         "histdata",
+        "hyperliquid",
     }
     r = settings.load_risk()
     assert r.mode == "paper"

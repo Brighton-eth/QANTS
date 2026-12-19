@@ -93,6 +93,12 @@ def test_engine_signals_causal(t: int) -> None:
         out.append((s.iloc[: t + 1], w.iloc[: t + 1], st.iloc[: t + 1]))
     for a, b in zip(out[0], out[1], strict=True):
         pd.testing.assert_frame_equal(a, b)
+    # H-027 : écart de funding entre deux plateformes (deux colonnes du même panel)
+    sp = []
+    for src in (p, q):
+        f = src["fund_h"]
+        sp.append(engines.venue_spread_state(f.iloc[:, 0], f.iloc[:, 1], 8, 1e-3, 5e-4))
+    pd.testing.assert_series_equal(sp[0].iloc[: t + 1], sp[1].iloc[: t + 1])
 
 
 def _with_positioning(p: dict[str, pd.DataFrame], seed: int = 3) -> dict[str, pd.DataFrame]:

@@ -23,6 +23,12 @@ venues:
     half_spread_bp: 0.5
     slippage_bp: 1.0
     funding: true
+  hyperliquid:   # perpétuels, palier de base (vérifié le 19/12/2026) : 0,015 % / 0,045 %
+    maker_bp: 1.5
+    taker_bp: 4.5
+    half_spread_bp: 0.5
+    slippage_bp: 1.0
+    funding: true
   dukascopy:
     maker_bp: 0.35
     taker_bp: 0.35

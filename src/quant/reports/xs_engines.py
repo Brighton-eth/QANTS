@@ -121,6 +121,25 @@ TREND_FX: dict[str, Any] = {
 }
 
 
+SPREAD: dict[str, Any] = {
+    "hypothesis": "H-027",
+    "assets": {"BTC": "BTCUSDT", "ETH": "ETHUSDT"},
+    "window_h": 72,
+    "enter_ann": 0.10,
+    "exit_ann": 0.03,
+    "weight_per_asset": 0.5,
+    "rebalance_h": REBALANCE_H,
+    "stress_bp": 5.0,
+    "debut_evaluation": "2023-06-15",
+    "execution": (
+        "deux jambes au marche (taker) ; prix Binance pour les deux jambes, ecart de prix "
+        "entre plateformes remplace par un stress de 5 pb par trade sur la jambe Hyperliquid"
+    ),
+    "seuils": {"sharpe_min": 1.0, "rendement_min": 0.03, "perte_max": 0.05},
+    "evaluation": "2023-06-15 -> debut bloc final",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -564,6 +583,60 @@ def run_trend_fx(
         trials.finish(tid, "failed")
         raise
     _write("H025-tendance-forex", res, sims)
+    return res
+
+
+def spread_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    from quant.data import xs_hyperliquid
+
+    assets: dict[str, str] = SPREAD["assets"]
+    syms = list(assets.values())
+    hl_fund = {assets[c]: f[f["ts"] < end] for c, f in xs_hyperliquid.read(tuple(assets)).items()}
+    first = max(f["ts"].min() for f in hl_fund.values()).floor("h")
+    bars = {k: b[b["ts"] < end] for k, b in xs_data.read_bars(syms).items()}
+    idx = pd.date_range(first, end, freq="1h", inclusive="left")
+    close = xs_data.wide(bars, "close").reindex(idx)[syms]
+    fe_bn = portfolio.funding_events(idx, xs_data.read_funding(syms)).reindex(columns=syms)
+    fe_hl = portfolio.funding_events(idx, hl_fund).reindex(columns=syms)
+    at = _decision_times(idx)
+    side = pd.DataFrame(
+        {
+            s: engines.venue_spread_state(
+                fe_hl[s], fe_bn[s], SPREAD["window_h"], SPREAD["enter_ann"], SPREAD["exit_ann"]
+            )
+            for s in syms
+        }
+    ).loc[at]
+    w_hl = -side * SPREAD["weight_per_asset"]
+    w_bn = side * SPREAD["weight_per_asset"]
+    v = settings.load_costs().venues
+    hl, bn = v["hyperliquid"], v["binance_um"]
+    cost_hl = hl.taker_bp + hl.half_spread_bp + hl.slippage_bp + SPREAD["stress_bp"]
+    cost_bn = bn.taker_bp + bn.half_spread_bp + bn.slippage_bp
+    leg_hl = portfolio.simulate(w_hl, close, fe_hl, cost_hl)
+    leg_bn = portfolio.simulate(w_bn, close, fe_bn, cost_bn)
+    return {"taker": leg_hl.add(leg_bn)}, w_hl
+
+
+def run_spread(n_trials_extra: int = 0, progress: Callable[[str], None] = print) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-027", SPREAD, f"recherche:{end.date()}")
+    try:
+        sims, w = spread_sims(end)
+        start = pd.Timestamp(SPREAD["debut_evaluation"], tz="UTC")
+        sims = {k: v[v.index >= start] for k, v in sims.items()}
+        n = trials.n_trials() + n_trials_extra
+        res = _finish_engine(tid, "H-027", SPREAD, sims, n, w[w.index >= start], progress)
+        held = w[w.index >= start].abs().sum(axis=1) > 0
+        res["part_du_temps_investi"] = round(float(held.mean()), 3)
+        res["court_hyperliquid_part"] = round(
+            float((w[w.index >= start] < 0).any(axis=1).mean()), 3
+        )
+        res["verdict"] = _verdict(res["taker"], SPREAD["seuils"])
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H027-ecart-funding", res, sims)
     return res
 
 
