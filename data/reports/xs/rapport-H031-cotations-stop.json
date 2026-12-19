@@ -1,0 +1,83 @@
+{
+  "trial_id": "T-20261219-8d04eef5",
+  "hypothesis": "H-031",
+  "config": {
+    "hypothesis": "H-031",
+    "listed_after": "2022-03-01",
+    "delay_h": 72,
+    "hold_h": 720,
+    "stop_up": 0.3,
+    "cap": 0.05,
+    "vol_budget": 0.125,
+    "gross_max": 0.5,
+    "hedge": "BTCUSDT",
+    "beta": 1.0,
+    "execution": "marche (taker) a l'entree et a l'echeance, ordre stop pour la coupure",
+    "debut_evaluation": "2022-06-01",
+    "seuils": {
+      "sharpe_min": 1.0,
+      "perte_max": 0.2
+    },
+    "evaluation": "2022-06-01 -> debut bloc final",
+    "stop_slip": 0.005,
+    "prix_entree": "cloture de la barre suivant la decision",
+    "stop": "ordre stop d'achat a entree x 1,30 sur le plus haut horaire, rempli a max(stop, ouverture) x 1,005"
+  },
+  "n_trials": 99,
+  "taker": {
+    "sharpe": 1.19,
+    "dsr": 0.382,
+    "ann_return": 0.2919,
+    "ann_vol": 0.2452,
+    "max_drawdown": 0.201,
+    "skew_daily": 0.817,
+    "worst_month": -0.1049,
+    "best_month": 0.2626,
+    "sharpe_by_year": {
+      "2022": 0.25,
+      "2023": 0.61,
+      "2024": 1.33,
+      "2025": 1.77
+    },
+    "gross_ann": 0.3136,
+    "funding_ann": -0.0108,
+    "cost_ann": 0.0111,
+    "turnover_daily": 0.047
+  },
+  "taker_depuis_2023": {
+    "sharpe": 1.303,
+    "dsr": 0.381,
+    "ann_return": 0.3455,
+    "ann_vol": 0.2652,
+    "max_drawdown": 0.201,
+    "skew_daily": 0.753,
+    "worst_month": -0.1049,
+    "best_month": 0.2626,
+    "sharpe_by_year": {
+      "2023": 0.61,
+      "2024": 1.33,
+      "2025": 1.77
+    },
+    "gross_ann": 0.3685,
+    "funding_ann": -0.0103,
+    "cost_ann": 0.0128,
+    "turnover_daily": 0.054
+  },
+  "principal": "taker",
+  "mois_gagnants": "28/43",
+  "positions": 411,
+  "brut_court_moyen": 0.244,
+  "part_du_temps_investi": 0.914,
+  "motifs": {
+    "duree": 222,
+    "stop_ou_retrait": 189
+  },
+  "court_couvert": {
+    "moyenne": 0.0716,
+    "mediane": 0.1142,
+    "gagnants": 0.545,
+    "pire": -0.4812,
+    "meilleur": 0.8765
+  },
+  "verdict": "rejete"
+}

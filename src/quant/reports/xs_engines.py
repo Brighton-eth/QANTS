@@ -158,6 +158,21 @@ LISTINGS: dict[str, Any] = {
 }
 
 
+# H-031 : H-029 avec ordre stop réel (rempli dans la barre) et taille divisée par deux.
+LISTINGS_STOP: dict[str, Any] = {
+    **LISTINGS,
+    "hypothesis": "H-031",
+    "cap": 0.05,
+    "vol_budget": 0.125,
+    "gross_max": 0.5,
+    "stop_slip": 0.005,
+    "prix_entree": "cloture de la barre suivant la decision",
+    "stop": "ordre stop d'achat a entree x 1,30 sur le plus haut horaire, rempli a "
+    "max(stop, ouverture) x 1,005",
+    "execution": "marche (taker) a l'entree et a l'echeance, ordre stop pour la coupure",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -788,4 +803,120 @@ def run_listings(
         raise
     _write("H029-nouvelles-cotations", res, sims)
     tr.to_csv(OUT / "positions-H029-nouvelles-cotations.csv", index=False)
+    return res
+
+
+def listings_stop_sims(
+    end: pd.Timestamp,
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
+    """H-031 : poids tenus et rendements avec ordre stop, données tronquées à ``end``."""
+    from quant.xs.universe import EXCLUDED
+
+    cfg = LISTINGS_STOP
+    after = pd.Timestamp(cfg["listed_after"], tz="UTC")
+    hedge = cfg["hedge"]
+    firsts = xs_data.first_bar_times()
+    syms = [
+        str(s) for s, t in firsts.items() if after <= t < end and s not in EXCLUDED and s != hedge
+    ]
+    bars = {k: b[b["ts"] < end] for k, b in xs_data.read_bars([*syms, hedge]).items()}
+    idx = pd.date_range(after, end, freq="1h", inclusive="left")
+    f = {x: xs_data.wide(bars, x).reindex(idx) for x in ("close", "high", "open")}
+    cols = [s for s in syms if s in f["close"].columns]
+    held, ret = engines.listing_positions(
+        f["close"][cols],
+        f["high"][cols],
+        f["open"][cols],
+        after,
+        cfg["delay_h"],
+        cfg["hold_h"],
+        cfg["stop_up"],
+        cfg["cap"],
+        cfg["vol_budget"],
+        cfg["gross_max"],
+        cfg["stop_slip"],
+    )
+    held[hedge] = -cfg["beta"] * held.sum(axis=1)
+    ret[hedge] = f["close"][hedge].ffill().pct_change(fill_method=None).fillna(0.0)
+    fe = portfolio.funding_events(idx, xs_data.read_funding(list(held.columns)))
+    fe = fe.reindex(columns=held.columns)
+    _, taker, _ = _costs()
+    sim = portfolio.simulate_held(held, ret, fe, taker)
+    return {"taker": sim}, held, ret
+
+
+def held_trades(held: pd.DataFrame, ret: pd.DataFrame, hedge: str, hold_h: int) -> pd.DataFrame:
+    """Une ligne par position tenue : rendement du contrat et de BTC sur les barres tenues
+    (stop compris), gain du court couvert = BTC − contrat."""
+    rows = []
+    for s in held.columns.drop(hedge):
+        on = held[s].to_numpy() != 0
+        if not on.any():
+            continue
+        a = int(on.argmax())
+        b = a + int(on[a:].argmin()) - 1 if (~on[a:]).any() else len(on) - 1
+        alt = float(np.prod(1 + ret[s].iloc[a : b + 1].to_numpy()) - 1)
+        btc = float(np.prod(1 + ret[hedge].iloc[a : b + 1].to_numpy()) - 1)
+        rows.append(
+            {
+                "symbol": s,
+                "entree": held.index[a],
+                "heures": b - a + 1,
+                "poids": round(float(-held[s].iloc[a]), 4),
+                "motif": "duree" if b - a + 1 >= hold_h else "stop_ou_retrait",
+                "alt": round(alt, 4),
+                "btc": round(btc, 4),
+                "court_couvert": round(btc - alt, 4),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def run_listings_stop(
+    n_trials_extra: int = 0, progress: Callable[[str], None] = print
+) -> dict[str, Any]:
+    cfg = LISTINGS_STOP
+    end = final_block_start()
+    tid = trials.start("H-031", cfg, f"recherche:{end.date()}")
+    try:
+        sims, held, ret = listings_stop_sims(end)
+        start = pd.Timestamp(cfg["debut_evaluation"], tz="UTC")
+        sims = {k: v[v.index >= start] for k, v in sims.items()}
+        tr = held_trades(held, ret, cfg["hedge"], cfg["hold_h"])
+        tr = tr[tr["entree"] >= start]
+        n = trials.n_trials() + n_trials_extra
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": "H-031", "config": cfg}
+        res["n_trials"] = n
+        res["taker"] = _stats(sims["taker"], n, cfg["debut_evaluation"])
+        res["taker_depuis_2023"] = _stats(sims["taker"], n, COMPARE_START)
+        res["principal"] = "taker"
+        shorts = held.drop(columns=cfg["hedge"])
+        g = shorts[shorts.index >= start].abs().sum(axis=1)
+        d = xm.daily(sims["taker"]["net"])
+        m = (1 + d).groupby(pd.DatetimeIndex(d.index).strftime("%Y-%m")).prod() - 1
+        res["mois_gagnants"] = f"{int((m > 0).sum())}/{len(m)}"
+        res["positions"] = int(len(tr))
+        res["brut_court_moyen"] = round(float(g.mean()), 3)
+        res["part_du_temps_investi"] = round(float((g > 0).mean()), 3)
+        res["motifs"] = tr["motif"].value_counts().to_dict()
+        res["court_couvert"] = {
+            "moyenne": round(float(tr["court_couvert"].mean()), 4),
+            "mediane": round(float(tr["court_couvert"].median()), 4),
+            "gagnants": round(float((tr["court_couvert"] > 0).mean()), 3),
+            "pire": round(float(tr["court_couvert"].min()), 4),
+            "meilleur": round(float(tr["court_couvert"].max()), 4),
+        }
+        res["verdict"] = _verdict(res["taker"], cfg["seuils"])
+        r = res["taker"]
+        trials.finish(tid, "done", sharpe_net=r["sharpe"], dsr=r["dsr"], n_trades=len(tr))
+        progress(
+            f"H-031 : Sharpe {r['sharpe']}, rendement {r['ann_return']:.1%}/an, "
+            f"perte max {r['max_drawdown']:.1%}, DSR {r['dsr']}, {len(tr)} positions, "
+            f"mois gagnants {res['mois_gagnants']}, verdict {res['verdict']}"
+        )
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H031-cotations-stop", res, sims)
+    tr.to_csv(OUT / "positions-H031-cotations-stop.csv", index=False)
     return res

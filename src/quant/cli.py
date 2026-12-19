@@ -1014,6 +1014,7 @@ def xs_engine_cmd(
         "tendance-forex": xs_engines.run_trend_fx,
         "ecart-funding": xs_engines.run_spread,
         "nouvelles-cotations": xs_engines.run_listings,
+        "cotations-stop": xs_engines.run_listings_stop,
     }
     if nom not in runs:
         typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)

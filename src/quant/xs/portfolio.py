@@ -230,3 +230,20 @@ def long_hedged(
         hb = b[hdg].fillna(1.0).clip(lower=0.2) if hdg in b else 1.0
         out[hdg] = -exposure / len(present) / hb
     return out
+
+
+def simulate_held(
+    held: pd.DataFrame, ret: pd.DataFrame, funding_events: pd.DataFrame, cost_bp: float
+) -> pd.DataFrame:
+    """P&L horaire à partir des poids TENUS pendant chaque barre (décalage d'exécution déjà
+    appliqué par l'appelant) et du rendement de chaque barre (qui peut inclure un
+    remplissage dans la barre, ex. ordre stop). Coût = rotation × ``cost_bp`` par côté."""
+    ret = ret.reindex_like(held).fillna(0.0)
+    gross_pnl = (held * ret).sum(axis=1)
+    turnover = held.diff().abs().sum(axis=1).fillna(held.abs().sum(axis=1))
+    cost = turnover * cost_bp / 1e4
+    fe = funding_events.reindex(index=held.index, columns=held.columns).fillna(0.0)
+    funding = -(held * fe).sum(axis=1)
+    out = pd.DataFrame({"gross": gross_pnl, "cost": cost, "funding": funding, "turnover": turnover})
+    out["net"] = out["gross"] - out["cost"] + out["funding"]
+    return out

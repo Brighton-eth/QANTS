@@ -194,3 +194,43 @@ def test_listing_shorts_gross_cap_serves_first_come():
     )
     assert np.isclose(w.abs().sum(axis=1).max(), 1.0)
     assert np.isclose(w["A"].iloc[200], -0.4) and np.isclose(w["C"].iloc[400], -0.2)
+
+
+def test_listing_positions_stop_fills_inside_the_bar():
+    close = _listings()
+    high, open_ = close * 1.001, close.copy()
+    p_in = close.iloc[173, 1]  # A coté à 100, décision à 172, entrée à la clôture de 173
+    high.iloc[250, 1] = p_in * 1.5  # mèche au-dessus du stop dans la barre 250
+    held, ret = engines.listing_positions(
+        close, high, open_, close.index[1], delay_h=72, hold_h=500, stop_slip=0.005
+    )
+    a = held["A"]
+    assert (a.iloc[:174] == 0).all() and a.iloc[174] < 0  # tenu à partir de e + 2
+    assert a.iloc[250] < 0 and (a.iloc[251:] == 0).all()  # racheté dans la barre 250
+    assert np.isclose(ret["A"].iloc[250], p_in * 1.3 * 1.005 / close.iloc[249, 1] - 1)
+    assert (held["OLD"] == 0).all()
+
+
+def test_listing_positions_gap_fills_at_open_and_time_exit():
+    close = _listings()
+    high, open_ = close * 1.001, close.copy()
+    p_in = close.iloc[273, 2]  # B : décision à 272, entrée à 273
+    open_.iloc[300, 2] = high.iloc[300, 2] = p_in * 2.0  # saut au-dessus du stop
+    held, ret = engines.listing_positions(
+        close, high, open_, close.index[1], delay_h=72, hold_h=100, gross_max=1.0
+    )
+    assert np.isclose(ret["B"].iloc[300], p_in * 2.0 * 1.005 / close.iloc[299, 2] - 1)
+    assert held["A"].iloc[274] == 0 and (held["A"].iloc[174:274] < 0).all()  # 172 + 100 + 1
+
+
+def test_simulate_held_charges_turnover_and_funding():
+    from quant.xs import portfolio
+
+    idx = pd.date_range("2024-01-01", periods=4, freq="1h", tz="UTC")
+    held = pd.DataFrame({"X": [0.0, -0.5, -0.5, 0.0]}, idx)
+    ret = pd.DataFrame({"X": [0.0, 0.02, -0.04, 0.01]}, idx)
+    fe = pd.DataFrame({"X": [0.0, 0.0, 0.001, 0.0]}, idx)
+    out = portfolio.simulate_held(held, ret, fe, cost_bp=10)
+    assert np.isclose(out["gross"].sum(), -0.5 * 0.02 + 0.5 * 0.04)
+    assert np.isclose(out["cost"].sum(), 1.0 * 10 / 1e4)
+    assert np.isclose(out["funding"].sum(), 0.5 * 0.001)

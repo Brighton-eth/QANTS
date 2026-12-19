@@ -249,3 +249,81 @@ def listing_shorts(
         w[e:x, j] = -wj
         gross[e:x] += wj
     return pd.DataFrame(w, index=idx, columns=close.columns)
+
+
+def listing_positions(
+    close: pd.DataFrame,
+    high: pd.DataFrame,
+    open_: pd.DataFrame,
+    listed_after: pd.Timestamp,
+    delay_h: int = 72,
+    hold_h: int = 720,
+    stop_up: float = 0.30,
+    cap: float = 0.05,
+    vol_budget: float = 0.125,
+    gross_max: float = 0.5,
+    stop_slip: float = 0.005,
+    min_weight: float = 0.005,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Ventes des nouvelles cotations avec ordre stop réel (H-031).
+
+    Renvoie ``held`` (poids tenus pendant chaque barre, négatifs) et ``ret`` (rendement de
+    chaque contrat dans la barre, clôture à clôture, sauf dans la barre où le stop se
+    déclenche : de la clôture précédente au prix de remplissage).
+
+    Décision d'entrée à la clôture de la barre d'âge ``delay_h`` (e), exécution à la clôture
+    de e + 1 (prix d'entrée), exposition à partir de la barre e + 2 (règle 3). Un ordre stop
+    d'achat est posé à entrée × (1 + ``stop_up``) : si le plus haut d'une barre l'atteint, la
+    position est rachetée dans cette barre à max(stop, ouverture) × (1 + ``stop_slip``).
+    Sinon sortie décidée après ``hold_h`` heures (exécutée à la clôture suivante), ou à la
+    dernière barre cotée. Poids : min(``cap``, ``vol_budget`` / vol depuis la cotation),
+    réduit à la place restante sous ``gross_max``. ``held`` à t n'utilise que les données
+    < t ; ``ret`` à t utilise la barre t.
+    """
+    idx = close.index
+    n, k = close.shape
+    c = close.to_numpy(dtype="float64")
+    hi = high.reindex_like(close).to_numpy(dtype="float64")
+    op = open_.reindex_like(close).to_numpy(dtype="float64")
+    listed = np.isfinite(c)
+    vol = (
+        close.pct_change(fill_method=None).rolling(168, min_periods=48).std()
+        * float(np.sqrt(HOURS_PER_YEAR))
+    ).to_numpy()
+    ret = close.ffill().pct_change(fill_method=None).fillna(0.0).to_numpy(copy=True)
+    first = listed.argmax(axis=0)
+    # (décision e, fin de décision x, première barre tenue a, dernière barre tenue b, j, w)
+    events: list[tuple[int, int, int, int, int, float]] = []
+    for j in range(k):
+        if not listed[:, j].any() or idx[first[j]] < listed_after:
+            continue
+        e = int(first[j]) + delay_h
+        if e + 1 >= n or not np.isfinite(c[e, j]) or not np.isfinite(vol[e, j]) or vol[e, j] <= 0:
+            continue
+        a, b, x = e + 2, min(e + hold_h + 1, n - 1), e + hold_h
+        if not np.isfinite(c[e + 1, j]):  # retiré avant l'exécution : rien n'est tenu
+            b, x = a - 1, e + 1
+        else:
+            stop = c[e + 1, j] * (1 + stop_up)
+            for t in range(a, b + 1):
+                if not np.isfinite(c[t, j]):  # retrait de la cote : soldé à la dernière clôture
+                    b = x = t - 1
+                    break
+                if hi[t, j] >= stop:
+                    o = op[t, j] if np.isfinite(op[t, j]) else stop
+                    ret[t, j] = max(stop, o) * (1 + stop_slip) / c[t - 1, j] - 1
+                    b = x = t
+                    break
+        events.append((e, x, a, b, j, min(cap, vol_budget / float(vol[e, j]))))
+    held = np.zeros((n, k))
+    gross = np.zeros(n)
+    for e, x, a, b, j, wn in sorted(events):
+        wj = min(wn, gross_max - gross[e])
+        if wj < min_weight:
+            continue
+        held[a : b + 1, j] = -wj
+        gross[e : max(x, e + 1)] += wj
+    return (
+        pd.DataFrame(held, index=idx, columns=close.columns),
+        pd.DataFrame(ret, index=idx, columns=close.columns),
+    )
