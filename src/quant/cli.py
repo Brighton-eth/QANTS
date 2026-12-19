@@ -1001,9 +1001,10 @@ def xs_engine_cmd(
         "portefeuille": xs_engines.run_combo,
         "tendance-majeures": xs_engines.run_trend2,
         "base": xs_engines.run_basis,
+        "tendance-forex": xs_engines.run_trend_fx,
     }
     if nom not in runs:
-        typer.echo("moteur inconnu : tendance ou carry", err=True)
+        typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)
         raise typer.Exit(1)
     runs[nom](n_trials_extra=essais_hors_registre, progress=typer.echo)
     typer.echo(f"Rapport : {xs_engines.OUT}")

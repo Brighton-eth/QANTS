@@ -24,10 +24,13 @@ def trend_scores(
     return (s / len(lookbacks)).where(mask & close.notna() & lc.shift(max(lookbacks)).notna())
 
 
-def realized_vol(close: pd.DataFrame, window_h: int = 168) -> pd.DataFrame:
-    """Volatilité annualisée des rendements horaires des ``window_h`` dernières heures."""
+def realized_vol(
+    close: pd.DataFrame, window_h: int = 168, periods_per_year: float = HOURS_PER_YEAR
+) -> pd.DataFrame:
+    """Volatilité annualisée des ``window_h`` derniers rendements (horaires par défaut ;
+    ``periods_per_year`` = 365 pour des barres journalières calendaires)."""
     r = close.ffill().pct_change(fill_method=None)
-    return r.rolling(window_h, min_periods=window_h // 2).std() * float(np.sqrt(HOURS_PER_YEAR))
+    return r.rolling(window_h, min_periods=window_h // 2).std() * float(np.sqrt(periods_per_year))
 
 
 def trend_weights(

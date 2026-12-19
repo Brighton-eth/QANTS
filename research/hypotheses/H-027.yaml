@@ -1,0 +1,25 @@
+# Rédigé par Claude AVANT toute donnée Hyperliquid, programme phase 1 (19/12/2026).
+id: H-027
+titre: Écart de funding entre Hyperliquid et Binance
+intuition: >
+  Les acheteurs à levier sont plus nombreux sur Hyperliquid : son funding BTC et ETH a été
+  plus élevé que celui de Binance la plupart du temps entre 2023 et 2026. On vend le perpétuel
+  de la plateforme qui paie le plus et on achète celui de l'autre : neutre au prix, on encaisse
+  l'écart. Gain borné par la mécanique, pas par une prévision.
+famille: moteur_carry
+instruments: [BTC perp Binance, BTC perp Hyperliquid, ETH perp Binance, ETH perp Hyperliquid]
+features: [ecart de funding horaire moyen sur 72 h]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  fenetre_h: 72
+  entree_annualisee: 0.10
+  sortie_annualisee: 0.03
+  poids_par_actif: 0.5
+  reequilibrage_h: 8
+  couts: frais taker des deux plateformes + demi-spread + glissement, aller et retour
+  risque_prix: écart de prix entre plateformes mesuré sur les bougies disponibles ; sinon stress de 5 pb par trade
+  seuils: {sharpe_min: 1.0, rendement_min: 0.03, perte_max: 0.05}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

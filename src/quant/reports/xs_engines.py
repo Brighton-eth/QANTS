@@ -103,6 +103,24 @@ BASIS: dict[str, Any] = {
 }
 
 
+TREND_FX: dict[str, Any] = {
+    "hypothesis": "H-025",
+    "symbols": ["EURUSD", "GBPUSD", "USDJPY"],
+    "lookbacks_d": [20, 60, 120],
+    "vol_window_d": 60,
+    "target_vol": 0.10,
+    "cap": 1.0,
+    "gross": 3.0,
+    "buffer": 0.05,
+    "venue": "histdata",
+    "debut_evaluation": "2022-07-01",
+    "execution": "decision a la cloture du jour, execution a la cloture suivante (taker)",
+    "limite_connue": "rendement du differentiel de taux (swap) non compte",
+    "seuils": {"sharpe_min": 0.4, "asymetrie_min": 0.0, "perte_max": 0.20},
+    "evaluation": "2022-07-01 -> debut bloc final",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -511,6 +529,41 @@ def run_basis(n_trials_extra: int = 0, progress: Callable[[str], None] = print) 
         trials.finish(tid, "failed")
         raise
     _write("H023-base-trimestrielle", res, sims)
+    return res
+
+
+def trend_fx_sims(end: pd.Timestamp) -> tuple[dict[str, pd.DataFrame], pd.DataFrame]:
+    from quant.data import fx_daily
+
+    close = fx_daily.closes(pairs=tuple(TREND_FX["symbols"]))
+    close = close[close.index < end]
+    sc = engines.trend_scores(close, close.notna(), tuple(TREND_FX["lookbacks_d"]))
+    vol = engines.realized_vol(close, TREND_FX["vol_window_d"], periods_per_year=365)
+    w = engines.trend_weights(sc, vol, TREND_FX["target_vol"], TREND_FX["cap"], TREND_FX["gross"])
+    w = portfolio.apply_buffer(w, TREND_FX["buffer"])
+    v = settings.load_costs().venues[TREND_FX["venue"]]
+    cost = v.taker_bp + v.half_spread_bp + v.slippage_bp
+    zero = pd.DataFrame(0.0, index=close.index, columns=close.columns)
+    return {"taker": portfolio.simulate(w, close, zero, cost)}, w
+
+
+def run_trend_fx(
+    n_trials_extra: int = 0, progress: Callable[[str], None] = print
+) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-025", TREND_FX, f"recherche:{end.date()}")
+    try:
+        sims, w = trend_fx_sims(end)
+        start = pd.Timestamp(TREND_FX["debut_evaluation"], tz="UTC")
+        sims = {k: v[v.index >= start] for k, v in sims.items()}
+        n = trials.n_trials() + n_trials_extra
+        res = _finish_engine(tid, "H-025", TREND_FX, sims, n, w[w.index >= start], progress)
+        res["exposition_nette_moyenne"] = round(float(w.sum(axis=1).mean()), 3)
+        res["verdict"] = _verdict(res["taker"], TREND_FX["seuils"])
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H025-tendance-forex", res, sims)
     return res
 
 
