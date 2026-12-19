@@ -1,0 +1,31 @@
+# Rédigé par Claude APRÈS les résultats de H-029 (19/12/2026), avant tout test de cette variante.
+# Variante a posteriori : comptée dans le N du Sharpe déflaté ; seul juge final = mois 2026 à l'aveugle.
+id: H-031
+titre: Nouvelles cotations, ordre stop réel et taille divisée par deux
+intuition: >
+  H-029 gagne sur la plupart des positions (médiane +16 %) mais ses pertes extrêmes viennent
+  d'un stop simulé trop tard : décidé sur la clôture horaire, exécuté une heure plus tard. Sur
+  Binance, un ordre stop au marché posé avec l'entrée se déclenche dans l'heure. On simule cet
+  ordre : rempli au prix du stop (ou à l'ouverture si le prix saute au-dessus) plus 0,5 % de
+  glissement. Taille divisée par deux pour viser une perte max sous 20 %.
+famille: moteur_evenement
+instruments: [perpétuels USDT-M Binance cotés après le 2022-03-01, BTCUSDT perp]
+features: [âge de cotation en heures, plus haut horaire depuis l'entrée]
+etiquette: {type: rendement_vol, horizon_min: 1440}  # schéma : 1 jour max ; détention dans parametres.duree_h
+parametres:
+  cotation_min: 2022-03-01
+  delai_entree_h: 72
+  duree_h: 720
+  couverture: BTC, bêta 1
+  poids: min(0.05, 0.125 / vol annualisée 7 j)
+  brut_max: 0.5
+  prix_entree: clôture de la barre suivant la décision (règle 3)
+  stop: ordre stop d'achat à entrée × 1,30, déclenché si le plus haut horaire l'atteint ; rempli à max(stop, ouverture) × 1,005
+  reentree: non
+  couts: taker Binance aller et retour, funding inclus
+  evaluation: 2022-06-01 au début du bloc final (2025-12-07)
+  seuils: {sharpe_min: 1.0, perte_max: 0.20}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon
