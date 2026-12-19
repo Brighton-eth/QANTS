@@ -9,7 +9,7 @@ intuition: >
 famille: panel
 instruments: [100 perpétuels USDT-M Binance les plus liquides, hors non crypto et stables]
 features: [mêmes features que H-017 / E1]
-etiquette: {type: rendement_net_funding, horizon_min: 1440}
+etiquette: {type: rendement_vol, horizon_min: 1440}  # rendement relatif net de funding, comme H-017
 parametres:
   univers: top 100 par volume 30 j, historique 720 h minimum
   exclus: [XAU, XAG, CL, BZ, CRCL, SNDK, MU, et tout perp non crypto]

@@ -101,6 +101,20 @@ def test_engine_signals_causal(t: int) -> None:
     pd.testing.assert_series_equal(sp[0].iloc[: t + 1], sp[1].iloc[: t + 1])
 
 
+@pytest.mark.parametrize("t", CUTS)
+def test_listing_shorts_causal(t: int) -> None:
+    """H-029 : ventes des nouvelles cotations (entrée, stop, retrait de la cote, plafond)."""
+    from quant.xs import engines
+
+    p = synthetic()
+    after = p["close"].index[1]
+    base = engines.listing_shorts(p["close"], after, delay_h=48, hold_h=600, stop_up=0.05)
+    assert (base.iloc[: t + 1] != 0).any().any(), "aucune position : test sans objet"
+    for q in (perturbed(p, t), truncated(p, t)):
+        got = engines.listing_shorts(q["close"], after, delay_h=48, hold_h=600, stop_up=0.05)
+        pd.testing.assert_frame_equal(got.iloc[: t + 1], base.iloc[: t + 1])
+
+
 def _with_positioning(p: dict[str, pd.DataFrame], seed: int = 3) -> dict[str, pd.DataFrame]:
     rng = np.random.default_rng(seed)
     q = dict(p)

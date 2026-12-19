@@ -842,6 +842,13 @@ def xs_model_cmd(
     filtre_squeeze: Annotated[
         bool, typer.Option("--filtre-squeeze", help="Pas de court si risque de squeeze (H-021)")
     ] = False,
+    plafond: Annotated[float, typer.Option(help="Poids maximal par contrat")] = 0.10,
+    hypothese: Annotated[
+        str | None, typer.Option(help="Fiche inscrite au registre (défaut H-017 ou H-021)")
+    ] = None,
+    hors_non_crypto: Annotated[
+        bool, typer.Option("--hors-non-crypto", help="Exclut métaux, énergie, actions, ETF")
+    ] = False,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -860,6 +867,9 @@ def xs_model_cmd(
         long_hedge=longs_couverts,
         positioning=positionnement,
         squeeze_filter=filtre_squeeze,
+        cap=plafond,
+        hypothesis=hypothese,
+        exclude_non_crypto=hors_non_crypto,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
@@ -1003,6 +1013,7 @@ def xs_engine_cmd(
         "base": xs_engines.run_basis,
         "tendance-forex": xs_engines.run_trend_fx,
         "ecart-funding": xs_engines.run_spread,
+        "nouvelles-cotations": xs_engines.run_listings,
     }
     if nom not in runs:
         typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)

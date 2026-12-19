@@ -154,3 +154,43 @@ def test_basis_positions_past_only():
     f2.iloc[11:] = 50.0
     pert = engines.basis_positions(spot, f2, e, at, 0.08, 0.02, 14, 120, 2, 0.5)
     pd.testing.assert_frame_equal(base.iloc[:11], pert.iloc[:11])
+
+
+def _listings(n=1200):
+    idx = pd.date_range("2023-01-01", periods=n, freq="1h", tz="UTC")
+    rng = np.random.default_rng(1)
+    close = pd.DataFrame(
+        100 * np.exp(np.cumsum(rng.normal(0, 0.005, (n, 4)), axis=0)), idx, ["OLD", "A", "B", "C"]
+    )
+    close.iloc[:100, 1] = np.nan  # A coté à 100
+    close.iloc[:200, 2] = np.nan  # B coté à 200
+    close.iloc[:300, 3] = np.nan  # C coté à 300
+    return close
+
+
+def test_listing_shorts_enters_after_delay_and_holds():
+    close = _listings()
+    w = engines.listing_shorts(close, close.index[1], delay_h=72, hold_h=500, cap=0.1)
+    assert (w["OLD"] == 0).all()  # coté avant la date : jamais vendu
+    a = w["A"]
+    assert (a.iloc[:172] == 0).all() and a.iloc[172] < 0
+    assert (a.iloc[172:672] == a.iloc[172]).all() and (a.iloc[672:] == 0).all()
+    assert (w <= 0).all().all() and w.abs().max().max() <= 0.1
+
+
+def test_listing_shorts_stop_no_reentry_and_delisting():
+    close = _listings()
+    close.iloc[250:, 1] = close.iloc[249, 1] * 1.5  # A : +50 % après l'entrée -> coupé
+    close.iloc[400:, 2] = np.nan  # B : retiré de la cote à 400
+    w = engines.listing_shorts(close, close.index[1], delay_h=72, hold_h=700, stop_up=0.3)
+    assert w["A"].iloc[249] < 0 and (w["A"].iloc[250:] == 0).all()
+    assert w["B"].iloc[399] < 0 and (w["B"].iloc[400:] == 0).all()
+
+
+def test_listing_shorts_gross_cap_serves_first_come():
+    close = _listings()
+    w = engines.listing_shorts(
+        close, close.index[1], delay_h=72, hold_h=1000, cap=0.4, vol_budget=10.0, gross_max=1.0
+    )
+    assert np.isclose(w.abs().sum(axis=1).max(), 1.0)
+    assert np.isclose(w["A"].iloc[200], -0.4) and np.isclose(w["C"].iloc[400], -0.2)

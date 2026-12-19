@@ -140,6 +140,24 @@ SPREAD: dict[str, Any] = {
 }
 
 
+LISTINGS: dict[str, Any] = {
+    "hypothesis": "H-029",
+    "listed_after": "2022-03-01",
+    "delay_h": 72,
+    "hold_h": 720,
+    "stop_up": 0.30,
+    "cap": 0.10,
+    "vol_budget": 0.25,
+    "gross_max": 1.0,
+    "hedge": "BTCUSDT",
+    "beta": 1.0,
+    "execution": "marche (taker), decision horaire, execution a la cloture suivante",
+    "debut_evaluation": "2022-06-01",
+    "seuils": {"sharpe_min": 1.0, "perte_max": 0.20},
+    "evaluation": "2022-06-01 -> debut bloc final",
+}
+
+
 def _decision_times(idx: pd.DatetimeIndex) -> pd.DatetimeIndex:
     return pd.DatetimeIndex(idx[(idx.hour % REBALANCE_H) == REBALANCE_H - 1])
 
@@ -651,3 +669,123 @@ def _verdict(r: dict[str, Any], seuils: dict[str, float]) -> str:
     if "perte_max" in seuils:
         ok &= r["max_drawdown"] < seuils["perte_max"]
     return "valide" if ok else "rejete"
+
+
+def listings_sims(
+    end: pd.Timestamp,
+) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, pd.DataFrame]:
+    """H-029 : courts des nouvelles cotations + long BTC (bêta 1), données tronquées à ``end``."""
+    from quant.xs.universe import EXCLUDED
+
+    after = pd.Timestamp(LISTINGS["listed_after"], tz="UTC")
+    hedge = LISTINGS["hedge"]
+    firsts = xs_data.first_bar_times()
+    syms = [
+        str(s) for s, t in firsts.items() if after <= t < end and s not in EXCLUDED and s != hedge
+    ]
+    bars = {k: b[b["ts"] < end] for k, b in xs_data.read_bars([*syms, hedge]).items()}
+    idx = pd.date_range(after, end, freq="1h", inclusive="left")
+    close = xs_data.wide(bars, "close").reindex(idx)
+    cols = [s for s in syms if s in close.columns]
+    shorts = engines.listing_shorts(
+        close[cols],
+        after,
+        LISTINGS["delay_h"],
+        LISTINGS["hold_h"],
+        LISTINGS["stop_up"],
+        LISTINGS["cap"],
+        LISTINGS["vol_budget"],
+        LISTINGS["gross_max"],
+    )
+    w = shorts.copy()
+    w[hedge] = -LISTINGS["beta"] * shorts.sum(axis=1)
+    close = close[w.columns]
+    fe = portfolio.funding_events(idx, xs_data.read_funding(list(w.columns)))
+    fe = fe.reindex(columns=w.columns)
+    _, taker, _ = _costs()
+    return {"taker": portfolio.simulate(w, close, fe, taker)}, w, close
+
+
+def listing_trades(w: pd.DataFrame, close: pd.DataFrame, hedge: str) -> pd.DataFrame:
+    """Une ligne par position : entrée, sortie, motif, rendement court net de la couverture
+    (prix seulement, de la décision d'entrée à la décision de sortie)."""
+    rows = []
+    for s in w.columns.drop(hedge):
+        on = w[s].to_numpy() != 0
+        if not on.any():
+            continue
+        e = int(on.argmax())
+        x = e + int(on[e:].argmin()) if (~on[e:]).any() else len(on) - 1
+        c, b = close[s].ffill(), close[hedge].ffill()
+        alt = c.iloc[x] / c.iloc[e] - 1
+        btc = b.iloc[x] / b.iloc[e] - 1
+        stop = (
+            (close[s].iloc[x] >= close[s].iloc[e] * (1 + LISTINGS["stop_up"]))
+            if np.isfinite(close[s].iloc[x])
+            else False
+        )
+        reason = "stop" if stop else ("retrait" if not np.isfinite(close[s].iloc[x]) else "duree")
+        rows.append(
+            {
+                "symbol": s,
+                "entree": w.index[e],
+                "sortie": w.index[x],
+                "heures": x - e,
+                "poids": round(float(-w[s].iloc[e]), 4),
+                "motif": reason,
+                "alt": round(float(alt), 4),
+                "btc": round(float(btc), 4),
+                "court_couvert": round(float(btc - alt), 4),
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+def run_listings(
+    n_trials_extra: int = 0, progress: Callable[[str], None] = print
+) -> dict[str, Any]:
+    end = final_block_start()
+    tid = trials.start("H-029", LISTINGS, f"recherche:{end.date()}")
+    try:
+        sims, w, close = listings_sims(end)
+        start = pd.Timestamp(LISTINGS["debut_evaluation"], tz="UTC")
+        sims = {k: v[v.index >= start] for k, v in sims.items()}
+        tr = listing_trades(w, close, LISTINGS["hedge"])
+        tr = tr[tr["entree"] >= start]
+        n = trials.n_trials() + n_trials_extra
+        res: dict[str, Any] = {"trial_id": tid, "hypothesis": "H-029", "config": LISTINGS}
+        res["n_trials"] = n
+        res["taker"] = _stats(sims["taker"], n, LISTINGS["debut_evaluation"])
+        res["taker_depuis_2023"] = _stats(sims["taker"], n, COMPARE_START)
+        res["principal"] = "taker"
+        shorts = w.drop(columns=LISTINGS["hedge"])
+        held = shorts[shorts.index >= start].abs().sum(axis=1)
+        res["positions"] = int(len(tr))
+        res["brut_court_moyen"] = round(float(held.mean()), 3)
+        res["part_du_temps_investi"] = round(float((held > 0).mean()), 3)
+        res["motifs"] = tr["motif"].value_counts().to_dict()
+        res["court_couvert"] = {
+            "moyenne": round(float(tr["court_couvert"].mean()), 4),
+            "mediane": round(float(tr["court_couvert"].median()), 4),
+            "gagnants": round(float((tr["court_couvert"] > 0).mean()), 3),
+            "pire": round(float(tr["court_couvert"].min()), 4),
+            "meilleur": round(float(tr["court_couvert"].max()), 4),
+            "par_annee": tr.groupby(tr["entree"].dt.year)["court_couvert"]
+            .agg(["count", "mean", "median"])
+            .round(4)
+            .to_dict("index"),
+        }
+        res["verdict"] = _verdict(res["taker"], LISTINGS["seuils"])
+        r = res["taker"]
+        trials.finish(tid, "done", sharpe_net=r["sharpe"], dsr=r["dsr"], n_trades=len(tr))
+        progress(
+            f"H-029 : Sharpe {r['sharpe']}, rendement {r['ann_return']:.1%}/an, "
+            f"perte max {r['max_drawdown']:.1%}, DSR {r['dsr']}, {len(tr)} positions, "
+            f"verdict {res['verdict']}"
+        )
+    except Exception:
+        trials.finish(tid, "failed")
+        raise
+    _write("H029-nouvelles-cotations", res, sims)
+    tr.to_csv(OUT / "positions-H029-nouvelles-cotations.csv", index=False)
+    return res

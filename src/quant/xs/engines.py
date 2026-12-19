@@ -198,3 +198,54 @@ def venue_spread_state(
             cur = 0.0
         out[i] = cur
     return pd.Series(out, index=fund_a_h.index)
+
+
+def listing_shorts(
+    close: pd.DataFrame,
+    listed_after: pd.Timestamp,
+    delay_h: int = 72,
+    hold_h: int = 720,
+    stop_up: float = 0.30,
+    cap: float = 0.10,
+    vol_budget: float = 0.25,
+    gross_max: float = 1.0,
+    min_weight: float = 0.005,
+) -> pd.DataFrame:
+    """Ventes des nouvelles cotations (H-029) : poids horaires, négatifs.
+
+    Un contrat dont la première barre est >= ``listed_after`` est vendu à la clôture de la
+    barre d'âge ``delay_h`` (heures depuis la première barre), au poids
+    min(``cap``, ``vol_budget`` / vol annualisée des rendements horaires depuis la cotation,
+    168 h au plus), réduit à la place restante sous ``gross_max`` (positions déjà ouvertes
+    servies d'abord). Sortie décidée à la première clôture qui dépasse le prix d'entrée de
+    ``stop_up``, à la première heure sans barre (retrait de la cote), sinon après ``hold_h``
+    heures. Une seule entrée par contrat. Chaque poids à t n'utilise que les clôtures <= t.
+    """
+    idx = close.index
+    n = len(idx)
+    arr = close.to_numpy(dtype="float64")
+    listed = np.isfinite(arr)
+    r = close.pct_change(fill_method=None)
+    vol = (r.rolling(168, min_periods=48).std() * float(np.sqrt(HOURS_PER_YEAR))).to_numpy()
+    first = listed.argmax(axis=0)
+    events: list[tuple[int, int, int, float]] = []
+    for j in range(arr.shape[1]):
+        if not listed[:, j].any() or idx[first[j]] < listed_after:
+            continue
+        e = int(first[j]) + delay_h
+        if e >= n or not np.isfinite(arr[e, j]) or not np.isfinite(vol[e, j]) or vol[e, j] <= 0:
+            continue
+        end = min(e + hold_h, n)
+        seg = arr[e + 1 : end, j]
+        out = ~np.isfinite(seg) | (seg >= arr[e, j] * (1 + stop_up))
+        x = e + 1 + int(out.argmax()) if out.any() else end
+        events.append((e, x, j, min(cap, vol_budget / float(vol[e, j]))))
+    w = np.zeros(arr.shape)
+    gross = np.zeros(n)
+    for e, x, j, wn in sorted(events):
+        wj = min(wn, gross_max - gross[e])
+        if wj < min_weight:
+            continue
+        w[e:x, j] = -wj
+        gross[e:x] += wj
+    return pd.DataFrame(w, index=idx, columns=close.columns)

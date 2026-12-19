@@ -10,7 +10,7 @@ intuition: >
 famille: moteur_evenement
 instruments: [perpétuels USDT-M Binance cotés après le 2022-03-01, BTCUSDT perp]
 features: [âge de cotation en heures, prix depuis l'entrée]
-etiquette: {type: rendement_vol, horizon_min: 43200}
+etiquette: {type: rendement_vol, horizon_min: 1440}  # schéma : 1 jour max ; détention réelle dans parametres.duree_h
 parametres:
   cotation_min: 2022-03-01
   delai_entree_h: 72

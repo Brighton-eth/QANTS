@@ -25,7 +25,7 @@ from quant.lab.split import final_block_start
 from quant.labels.xs import forward_relative
 from quant.xs import model, portfolio
 from quant.xs.features import asof_funding, build_features, xs_rank
-from quant.xs.universe import eligible
+from quant.xs.universe import NON_CRYPTO, eligible
 
 OUT = settings.REPORTS / "xs"
 FIELDS = ("close", "high", "low", "quote_volume", "volume", "taker_buy_base", "trades")
@@ -50,6 +50,7 @@ def load_panel(
     bars: dict[str, pd.DataFrame] | None = None,
     funding: dict[str, pd.DataFrame] | None = None,
     positioning: bool = False,
+    exclude: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, pd.DataFrame], pd.DataFrame, dict[str, pd.DataFrame]]:
     """Panel large tronqué à ``end`` (exclu). Par défaut : archives locales (data/xs) ;
     en direct, ``bars`` et ``funding`` viennent de l'API publique."""
@@ -59,7 +60,7 @@ def load_panel(
         min(b["ts"].min() for b in bars.values() if len(b)), end, freq="1h", inclusive="left"
     )
     p = {f: xs_data.wide(bars, f).reindex(idx).astype("float32") for f in FIELDS}
-    mask = eligible(p["close"], p["quote_volume"], top=top)
+    mask = eligible(p["close"], p["quote_volume"], top=top, exclude=exclude)
     ever = mask.columns[mask.any()]
     p = {f: v[ever] for f, v in p.items()}
     mask = mask[ever]
@@ -134,11 +135,12 @@ def build_dataset(
     funding: dict[str, pd.DataFrame] | None = None,
     positioning: bool = False,
     positioning_in_model: bool = True,
+    exclude: frozenset[str] = frozenset(),
 ) -> Dataset:
     """Panel tronqué à ``end`` (exclu), features rangées, lignes aux heures de décision.
     ``positioning_in_model=False`` : le positionnement est calculé (pour un filtre) mais
     n'entre pas dans les variables du modèle."""
-    p, mask, fund = load_panel(top, end, bars, funding, positioning)
+    p, mask, fund = load_panel(top, end, bars, funding, positioning, exclude)
     feats = build_features(p, mask)
     used = {n: f for n, f in feats.items() if positioning_in_model or n not in POSITIONING_FEATURES}
     ranks = {n: xs_rank(f, mask).astype("float32") for n, f in used.items()}
@@ -275,15 +277,19 @@ def run(
     long_hedge: bool = False,
     positioning: bool = False,
     squeeze_filter: bool = False,
+    hypothesis: str | None = None,
+    exclude_non_crypto: bool = False,
     progress: Callable[[str], None] = print,
 ) -> dict[str, Any]:
     end = final_block_start()
+    exclude = NON_CRYPTO if exclude_non_crypto else frozenset()
     ds = build_dataset(
         top,
         end,
         rebalance_h,
         positioning=positioning or squeeze_filter,
         positioning_in_model=positioning,
+        exclude=exclude,
     )
     p, X, fe = ds.p, ds.X, ds.fe
     idx = pd.DatetimeIndex(p["close"].index)
@@ -335,11 +341,11 @@ def run(
                     if squeeze_filter
                     else {}
                 ),
+                **({"exclus": "non crypto (universe.NON_CRYPTO)"} if exclude_non_crypto else {}),
                 "execution": "ideal + limite simulee (T-10.4)",
             }
-            tid = trials.start(
-                "H-021" if positioning or squeeze_filter else HYPOTHESIS, cfg, data_hash
-            )
+            hyp = hypothesis or ("H-021" if positioning or squeeze_filter else HYPOTHESIS)
+            tid = trials.start(hyp, cfg, data_hash)
             try:
                 pred = model.walk_forward(X, y, folds, h, MODELS[name])
                 ic = model.rank_ic(pred, y_ic)
