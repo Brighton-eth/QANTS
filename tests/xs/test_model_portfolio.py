@@ -150,3 +150,88 @@ def test_buffer_skips_small_changes() -> None:
     t = pd.DataFrame({"A": [0.10, 0.105, 0.20], "B": [-0.10, -0.08, -0.20]})
     b = apply_buffer(t, 0.01)
     assert b["A"].tolist() == [0.10, 0.10, 0.20] and b["B"].tolist() == [-0.10, -0.08, -0.20]
+
+
+def test_no_short_where_blocked() -> None:
+    from quant.reports.xs_model import no_short_where
+
+    idx = pd.date_range("2024-01-01", periods=2, freq="8h", tz="UTC")
+    s = pd.DataFrame({"A": [-1.0, -1.0], "B": [0.0, 0.0], "C": [1.0, 1.0]}, idx)
+    blocked = pd.DataFrame({"A": [True, False], "B": [True, True], "C": [True, True]}, idx)
+    out = no_short_where(s, blocked)
+    assert out.loc[idx[0], "A"] == 0.0  # ramené à la médiane : pas de court
+    assert out.loc[idx[1], "A"] == -1.0  # non bloqué : inchangé
+    assert out.loc[idx[0], "C"] == 1.0  # les longs ne sont jamais touchés
+
+
+def test_funding_paid_per_hour_is_past_only() -> None:
+    import pytest
+
+    from quant.reports.xs_model import funding_paid_per_hour
+
+    idx = pd.date_range("2024-01-01", periods=200, freq="1h", tz="UTC")
+    fe = pd.DataFrame({"A": 0.0}, idx)
+    fe.iloc[::8, 0] = -0.001  # règlement toutes les 8 h
+    base = funding_paid_per_hour(fe)
+    fut = fe.copy()
+    fut.iloc[150:, 0] = -0.5
+    pd.testing.assert_frame_equal(base.iloc[:150], funding_paid_per_hour(fut).iloc[:150])
+    assert base.iloc[100, 0] == pytest.approx(-0.001 * 9 / 72)
+
+
+def test_listing_age_counts_listed_hours_only() -> None:
+    from quant.reports.xs_model import listing_age_h
+
+    idx = pd.date_range("2024-01-01", periods=5, freq="1h", tz="UTC")
+    c = pd.DataFrame({"A": [1.0, 1, 1, 1, 1], "B": [np.nan, np.nan, 2.0, 2, 2]}, idx)
+    age = listing_age_h(c)
+    assert age["A"].tolist() == [1, 2, 3, 4, 5]
+    assert age["B"].isna().iloc[:2].all() and age["B"].iloc[2:].tolist() == [1, 2, 3]
+
+
+def test_residualize_removes_factor() -> None:
+    from quant.xs.portfolio import residualize
+
+    rng = np.random.default_rng(1)
+    idx = pd.date_range("2024-01-01", periods=3, freq="8h", tz="UTC")
+    cols = [f"S{i}" for i in range(20)]
+    size = pd.DataFrame(rng.normal(size=(3, 20)), idx, cols)
+    noise = pd.DataFrame(rng.normal(size=(3, 20)), idx, cols)
+    out = residualize(2 * size + noise, [size])
+    for t in idx:
+        assert abs(np.corrcoef(out.loc[t], size.loc[t])[0, 1]) < 1e-9
+
+
+def test_risk_scale_past_only_and_halves_after_loss() -> None:
+    import pytest
+
+    from quant.xs.portfolio import risk_scale
+
+    idx = pd.date_range("2024-01-01", periods=2000, freq="1h", tz="UTC")
+    rng = np.random.default_rng(2)
+    net = pd.Series(rng.normal(0.0002, 0.002, len(idx)), idx)  # pas de perte
+    at = pd.DatetimeIndex(idx[::8])
+    base = risk_scale(net, at, 0.2)
+    fut = net.copy()
+    fut.iloc[1500:] = -0.05  # krach futur
+    after = risk_scale(fut, at, 0.2)
+    early = at[at < idx[1500]]
+    pd.testing.assert_series_equal(base[early], after[early])
+    late = at[at > idx[1600]]
+    assert (after[late] <= 0.5 * 1.5 + 1e-12).all()  # perte > 10 % : levier divisé par deux
+    expected = 0.2 / (0.002 * np.sqrt(24 * 365))
+    assert base.iloc[-1] == pytest.approx(min(max(expected, 0.25), 1.5), rel=0.15)
+
+
+def test_long_hedged_no_alt_short_and_beta_neutral() -> None:
+    from quant.xs.portfolio import long_hedged
+
+    idx = pd.date_range("2024-01-01", periods=2, freq="8h", tz="UTC")
+    cols = ["BTCUSDT", "ETHUSDT", "AUSDT", "BUSDT", "CUSDT"]
+    t = pd.DataFrame([[0.1, -0.2, 0.3, -0.4, 0.2]] * 2, idx, cols)
+    beta = pd.DataFrame([[1.0, 1.2, 1.5, 1.0, 0.8]] * 2, idx, cols)
+    w = long_hedged(t, beta, gross_long=1.0, cap=None)
+    assert (w[["AUSDT", "BUSDT", "CUSDT"]] >= 0).all().all()
+    assert w[["AUSDT", "CUSDT"]].sum(axis=1).iloc[0] == 1.0
+    assert ((w * beta).sum(axis=1).abs() < 1e-12).all()
+    assert (w[["BTCUSDT", "ETHUSDT"]] < 0).all().all()

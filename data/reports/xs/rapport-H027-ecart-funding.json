@@ -1,0 +1,68 @@
+{
+  "trial_id": "T-20261219-2192e4ae",
+  "hypothesis": "H-027",
+  "config": {
+    "hypothesis": "H-027",
+    "assets": {
+      "BTC": "BTCUSDT",
+      "ETH": "ETHUSDT"
+    },
+    "window_h": 72,
+    "enter_ann": 0.1,
+    "exit_ann": 0.03,
+    "weight_per_asset": 0.5,
+    "rebalance_h": 8,
+    "stress_bp": 5.0,
+    "debut_evaluation": "2023-06-15",
+    "execution": "deux jambes au marche (taker) ; prix Binance pour les deux jambes, ecart de prix entre plateformes remplace par un stress de 5 pb par trade sur la jambe Hyperliquid",
+    "seuils": {
+      "sharpe_min": 1.0,
+      "rendement_min": 0.03,
+      "perte_max": 0.05
+    },
+    "evaluation": "2023-06-15 -> debut bloc final"
+  },
+  "n_trials": 96,
+  "taker": {
+    "sharpe": 2.766,
+    "dsr": 0.964,
+    "ann_return": 0.0247,
+    "ann_vol": 0.0089,
+    "max_drawdown": 0.0161,
+    "skew_daily": -0.131,
+    "worst_month": -0.0082,
+    "best_month": 0.0146,
+    "sharpe_by_year": {
+      "2023": 7.35,
+      "2024": 3.22,
+      "2025": -2.17
+    },
+    "gross_ann": 0.0,
+    "funding_ann": 0.0747,
+    "cost_ann": 0.0501,
+    "turnover_daily": 0.157
+  },
+  "taker_depuis_2023": {
+    "sharpe": 2.766,
+    "dsr": 0.964,
+    "ann_return": 0.0247,
+    "ann_vol": 0.0089,
+    "max_drawdown": 0.0161,
+    "skew_daily": -0.131,
+    "worst_month": -0.0082,
+    "best_month": 0.0146,
+    "sharpe_by_year": {
+      "2023": 7.35,
+      "2024": 3.22,
+      "2025": -2.17
+    },
+    "gross_ann": 0.0,
+    "funding_ann": 0.0747,
+    "cost_ann": 0.0501,
+    "turnover_daily": 0.157
+  },
+  "principal": "taker",
+  "part_du_temps_investi": 0.678,
+  "court_hyperliquid_part": 0.588,
+  "verdict": "rejete"
+}

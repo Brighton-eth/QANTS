@@ -1,0 +1,30 @@
+# Rédigé par Claude AVANT tout test sur ces données, programme phase 1 (19/12/2026).
+id: H-029
+titre: Vente des nouvelles cotations Binance avec perte plafonnée
+intuition: >
+  Un contrat perpétuel nouvellement coté sur Binance arrive souvent avec un flottant réduit,
+  des débloquages à venir et une demande d'ouverture qui s'épuise. En moyenne son prix baisse
+  face au BTC pendant le premier mois. On le vend 72 h après sa cotation, couvert par un achat
+  de BTC, pendant 30 jours. Le risque connu est le squeeze : chaque position est coupée si le
+  prix monte de 30 % au-dessus du prix d'entrée, sans retour.
+famille: moteur_evenement
+instruments: [perpétuels USDT-M Binance cotés après le 2022-03-01, BTCUSDT perp]
+features: [âge de cotation en heures, prix depuis l'entrée]
+etiquette: {type: rendement_vol, horizon_min: 1440}  # schéma : 1 jour max ; détention réelle dans parametres.duree_h
+parametres:
+  cotation_min: 2022-03-01
+  delai_entree_h: 72
+  duree_h: 720
+  couverture: BTC, bêta 1
+  poids: min(0.10, 0.25 / vol annualisée 7 j)
+  brut_max: 1.0
+  stop_hausse: 0.30
+  reentree: non
+  reequilibrage_h: 8
+  couts: taker Binance (frais + demi-spread + glissement) aller et retour, funding inclus
+  evaluation: 2022-06-01 au début du bloc final (2025-12-07)
+  seuils: {sharpe_min: 1.0, perte_max: 0.20}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

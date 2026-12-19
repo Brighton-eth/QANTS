@@ -821,6 +821,34 @@ def xs_model_cmd(
     horizons: Annotated[str, typer.Option(help="Horizons en heures")] = "8,24",
     tampon: Annotated[float, typer.Option(help="Zone morte des poids (fraction du capital)")] = 0.0,
     etiquette: Annotated[str, typer.Option(help="Suffixe des fichiers du rapport")] = "",
+    plancher_funding: Annotated[
+        float | None, typer.Option(help="Pas de court si funding versé 72 h < plancher (par h)")
+    ] = None,
+    age_min_court: Annotated[
+        int | None, typer.Option(help="Pas de court sur un contrat coté depuis moins de N heures")
+    ] = None,
+    neutraliser: Annotated[
+        bool, typer.Option("--neutraliser", help="Scores neutralisés de la taille et de la vol")
+    ] = False,
+    longs_couverts: Annotated[
+        bool, typer.Option("--longs-couverts", help="Longs alts seulement, couverture BTC/ETH")
+    ] = False,
+    cible_vol: Annotated[
+        float | None, typer.Option(help="Cible de volatilité annuelle (surcouche de risque)")
+    ] = None,
+    positionnement: Annotated[
+        bool, typer.Option("--positionnement", help="Ajoute intérêt ouvert et ratios long/court")
+    ] = False,
+    filtre_squeeze: Annotated[
+        bool, typer.Option("--filtre-squeeze", help="Pas de court si risque de squeeze (H-021)")
+    ] = False,
+    plafond: Annotated[float, typer.Option(help="Poids maximal par contrat")] = 0.10,
+    hypothese: Annotated[
+        str | None, typer.Option(help="Fiche inscrite au registre (défaut H-017 ou H-021)")
+    ] = None,
+    hors_non_crypto: Annotated[
+        bool, typer.Option("--hors-non-crypto", help="Exclut métaux, énergie, actions, ETF")
+    ] = False,
 ) -> None:
     """Walk-forward purgé du modèle unique sur la partie recherche (FR-COMB-05)."""
     from quant.reports import xs_model
@@ -832,6 +860,16 @@ def xs_model_cmd(
         horizons=tuple(int(h) for h in horizons.split(",")),
         buffer=tampon,
         tag=etiquette,
+        funding_floor=plancher_funding,
+        min_short_age_h=age_min_court,
+        neutralize=neutraliser,
+        vol_target=cible_vol,
+        long_hedge=longs_couverts,
+        positioning=positionnement,
+        squeeze_filter=filtre_squeeze,
+        cap=plafond,
+        hypothesis=hypothese,
+        exclude_non_crypto=hors_non_crypto,
         progress=typer.echo,
     )
     typer.echo(f"Rapport : {xs_model.OUT}")
@@ -843,13 +881,14 @@ def xs_final_cmd(
     confirm: Annotated[
         bool, typer.Option("--confirm", help="Lecture demandée par l'utilisateur")
     ] = False,
+    variante: Annotated[str | None, typer.Option(help="Variante inscrite (ex. funding)")] = None,
 ) -> None:
     """Lit UN mois du bloc final (dans l'ordre, une seule fois), modèle panel H-017."""
     from quant.lab.final import FinalBlockLocked
     from quant.reports import xs_final
 
     try:
-        xs_final.run_month(mois, confirm=confirm, progress=typer.echo)
+        xs_final.run_month(mois, confirm=confirm, variant=variante, progress=typer.echo)
     except FinalBlockLocked as e:
         typer.echo(str(e), err=True)
         raise typer.Exit(1) from e
@@ -923,3 +962,126 @@ def xs_paper_cmd(
     typer.echo(f"Modèle entraîné jusqu'au {meta['trained_until']} ; journal data/paper/xs-*.jsonl")
     xs_paper.run(p, hours=heures)
     typer.echo(f"Arrêt : {len(p.events)} événements ({p.router.kill.reason or 'fin de durée'})")
+
+
+@xs_app.command("rejouer")
+def xs_replay_cmd(
+    mois: Annotated[str, typer.Option(help="Mois DÉJÀ lu, ex. 2026-02")],
+    variante: Annotated[str, typer.Option(help="Variante inscrite (ex. funding)")],
+) -> None:
+    """Diagnostic : rejoue une variante sur un mois déjà lu (hors score du bloc final)."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_final
+
+    try:
+        xs_final.replay_month(mois, variante, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+
+
+@xs_app.command("comptant")
+def xs_spot_cmd(
+    top: Annotated[int, typer.Option(help="Contrats entrés au moins une fois dans ce top")] = 30,
+    workers: Annotated[int, typer.Option(help="Téléchargements en parallèle")] = 8,
+    jusqua: Annotated[
+        str | None, typer.Option(help="Dernier mois inclus (AAAA-MM), bloc final lu compris")
+    ] = None,
+) -> None:
+    """Barres 1 h du comptant des contrats du top N (jambe longue du carry, H-019)."""
+    import pandas as pd
+
+    from quant import settings
+    from quant.data import xs_spot
+    from quant.lab.split import final_block_start
+    from quant.reports import xs_model
+
+    end = final_block_start()
+    months = None
+    if jusqua:
+        end = (pd.Period(jusqua, "M") + 1).to_timestamp().tz_localize("UTC")
+        months = (settings.instruments().period.start, jusqua)
+    _, mask, _ = xs_model.load_panel(top, end)
+    done = xs_spot.ingest(
+        list(mask.columns[mask.any()]), months=months, workers=workers, progress=typer.echo
+    )
+    typer.echo(f"{len(done)} paires comptant")
+
+
+@xs_app.command("trimestriels")
+def xs_quarterly_cmd(
+    jusqua: Annotated[str, typer.Option(help="Dernier mois inclus (AAAA-MM)")] = "2025-12",
+) -> None:
+    """Barres 1 h des futures trimestriels BTC et ETH (moteur base, H-023)."""
+    from quant.data import xs_quarterly
+
+    done = xs_quarterly.ingest(last="261231", months=("2021-10", jusqua), progress=typer.echo)
+    typer.echo(f"{len(done)} contrats trimestriels")
+
+
+@xs_app.command("moteur")
+def xs_engine_cmd(
+    nom: Annotated[str, typer.Argument(help="tendance, carry ou portefeuille")],
+    essais_hors_registre: Annotated[
+        int, typer.Option(help="Essais comptés ailleurs ajoutés au N du DSR")
+    ] = 0,
+) -> None:
+    """Moteur complémentaire au panel, sur la partie recherche seulement."""
+    from quant.reports import xs_engines
+
+    runs = {
+        "tendance": xs_engines.run_trend,
+        "carry": xs_engines.run_carry,
+        "portefeuille": xs_engines.run_combo,
+        "tendance-majeures": xs_engines.run_trend2,
+        "base": xs_engines.run_basis,
+        "tendance-forex": xs_engines.run_trend_fx,
+        "ecart-funding": xs_engines.run_spread,
+        "nouvelles-cotations": xs_engines.run_listings,
+        "cotations-stop": xs_engines.run_listings_stop,
+        "portefeuille-v2": xs_engines.run_combo2,
+        "portefeuille-v3": xs_engines.run_combo3,
+    }
+    if nom not in runs:
+        typer.echo(f"moteur inconnu ; choix : {', '.join(runs)}", err=True)
+        raise typer.Exit(1)
+    runs[nom](n_trials_extra=essais_hors_registre, progress=typer.echo)
+    typer.echo(f"Rapport : {xs_engines.OUT}")
+
+
+@xs_app.command("final-moteur")
+def xs_final_engine_cmd(
+    nom: Annotated[
+        str, typer.Argument(help="portefeuille-v2 (H-026), portefeuille-v3 (H-032), cotations-stop")
+    ],
+    mois: Annotated[str, typer.Option(help="Mois du bloc final, ex. 2026-06")],
+    confirm: Annotated[bool, typer.Option("--confirm", help="Demande explicite")] = False,
+) -> None:
+    """Bloc final d'H-026 ou d'H-031, un mois, dans l'ordre, une seule fois."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines
+
+    if nom not in xs_engines.FINAL_ENGINES:
+        typer.echo(f"inconnu ; choix : {', '.join(xs_engines.FINAL_ENGINES)}", err=True)
+        raise typer.Exit(1)
+    try:
+        xs_engines.run_final_engine_month(nom, mois, confirm=confirm, progress=typer.echo)
+    except FinalBlockLocked as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e
+
+
+@xs_app.command("final-portefeuille")
+def xs_final_portfolio_cmd(
+    mois: Annotated[str, typer.Option(help="Mois du bloc final, ex. 2026-05")],
+    confirm: Annotated[bool, typer.Option("--confirm", help="Demande explicite")] = False,
+) -> None:
+    """Bloc final du portefeuille H-020 (E1 + tendance + carry), un mois, une seule fois."""
+    from quant.lab.final import FinalBlockLocked
+    from quant.reports import xs_engines
+
+    try:
+        xs_engines.run_final_month(mois, confirm=confirm, progress=typer.echo)
+    except (FinalBlockLocked, FileNotFoundError) as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from e

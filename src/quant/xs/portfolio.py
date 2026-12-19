@@ -165,3 +165,85 @@ def simulate_limit(
     )
     out["net"] = out["gross"] - out["cost"] + out["funding"]
     return out
+
+
+def residualize(scores: pd.DataFrame, factors: list[pd.DataFrame]) -> pd.DataFrame:
+    """Résidu de la régression transversale (à chaque date) des scores sur des facteurs :
+    ce qui reste ne s'explique ni par la taille, ni par la volatilité, etc."""
+    out = scores.copy() * np.nan
+    for t in scores.index:
+        y = scores.loc[t]
+        cols = [f.loc[t].reindex(y.index) if t in f.index else y * np.nan for f in factors]
+        m = pd.concat([y, *cols], axis=1).dropna()
+        m = m[np.isfinite(m.to_numpy()).all(axis=1)]
+        if len(m) < len(factors) + 3:
+            continue
+        a = np.column_stack([np.ones(len(m)), m.iloc[:, 1:].to_numpy(dtype="float64")])
+        v = m.iloc[:, 0].to_numpy(dtype="float64")
+        out.loc[t, m.index] = v - a @ np.linalg.lstsq(a, v, rcond=None)[0]
+    return out
+
+
+def risk_scale(
+    net: pd.Series,
+    at: pd.DatetimeIndex,
+    vol_target: float,
+    dd_limit: float = 0.10,
+    window_h: int = 720,
+    lo: float = 0.25,
+    hi: float = 1.5,
+) -> pd.Series:
+    """Multiplicateur du levier à chaque décision, d'après le P&L horaire PASSÉ de la
+    stratégie de base (barres <= t) : cible de volatilité annuelle ``vol_target``, puis
+    moitié du levier si la perte sur ``window_h`` heures dépasse ``dd_limit``."""
+    vol = net.rolling(window_h, min_periods=window_h // 2).std() * float(np.sqrt(24 * 365))
+    run = net.rolling(window_h, min_periods=1).sum()
+    v = vol.reindex(at, method="ffill")
+    scale = (vol_target / v).clip(lo, hi).fillna(1.0)
+    loss = run.reindex(at, method="ffill").fillna(0.0) < -dd_limit
+    return scale.where(~loss, scale * 0.5)
+
+
+HEDGES = ("BTCUSDT", "ETHUSDT")
+
+
+def long_hedged(
+    target: pd.DataFrame,
+    beta: pd.DataFrame,
+    gross_long: float = 1.0,
+    hedges: tuple[str, ...] = HEDGES,
+    cap: float | None = 0.10,
+) -> pd.DataFrame:
+    """Jambe longue seule sur les alts (poids positifs, ramenés à ``gross_long``), bêta BTC
+    couvert par des courts sur ``hedges`` à parts égales du bêta. Aucun court sur une alt."""
+    alts = [c for c in target.columns if c not in hedges]
+    longs = target[alts].clip(lower=0.0)
+    tot = longs.sum(axis=1).replace(0.0, np.nan)
+    longs = longs.div(tot, axis=0).mul(gross_long).fillna(0.0)
+    if cap is not None:
+        longs = longs.clip(upper=cap)
+    b = beta.reindex(index=target.index, columns=target.columns)
+    exposure = (longs * b[alts].fillna(1.0)).sum(axis=1)
+    out = longs.reindex(columns=target.columns, fill_value=0.0)
+    present = [h for h in hedges if h in target.columns]
+    for hdg in present:
+        hb = b[hdg].fillna(1.0).clip(lower=0.2) if hdg in b else 1.0
+        out[hdg] = -exposure / len(present) / hb
+    return out
+
+
+def simulate_held(
+    held: pd.DataFrame, ret: pd.DataFrame, funding_events: pd.DataFrame, cost_bp: float
+) -> pd.DataFrame:
+    """P&L horaire à partir des poids TENUS pendant chaque barre (décalage d'exécution déjà
+    appliqué par l'appelant) et du rendement de chaque barre (qui peut inclure un
+    remplissage dans la barre, ex. ordre stop). Coût = rotation × ``cost_bp`` par côté."""
+    ret = ret.reindex_like(held).fillna(0.0)
+    gross_pnl = (held * ret).sum(axis=1)
+    turnover = held.diff().abs().sum(axis=1).fillna(held.abs().sum(axis=1))
+    cost = turnover * cost_bp / 1e4
+    fe = funding_events.reindex(index=held.index, columns=held.columns).fillna(0.0)
+    funding = -(held * fe).sum(axis=1)
+    out = pd.DataFrame({"gross": gross_pnl, "cost": cost, "funding": funding, "turnover": turnover})
+    out["net"] = out["gross"] - out["cost"] + out["funding"]
+    return out

@@ -1,0 +1,26 @@
+# Rédigé par Claude AVANT toute donnée de déblocage, programme phase 1 (19/12/2026).
+id: H-028
+titre: Vente avant les déblocages de jetons d'équipe et d'investisseurs
+intuition: >
+  Un déblocage d'équipe ou d'investisseurs ajoute une offre datée et connue d'avance ; le prix
+  baisse en moyenne dès 30 jours avant. On vend le perpétuel de 30 jours avant à 14 jours
+  après, couvert du bêta BTC, avec une perte plafonnée par position : un court daté et
+  motivé, au lieu du court « petites alts » au hasard qui a échoué en 2026.
+famille: moteur_evenement
+instruments: [perpétuels Binance USDT-M avec déblocage connu]
+features: [calendrier de déblocage (catégorie, taille en % de l'offre en circulation)]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  categories: [equipe, investisseurs, vente_privee]
+  taille_min_offre: 0.01
+  entree_jours_avant: 30
+  sortie_jours_apres: 14
+  couverture: beta BTC sur 60 jours
+  perte_max_position: 0.20
+  poids: inverse de la volatilité 30 jours, plafond 0.10 par nom, levier brut 1.0
+  donnees: calendrier connu avant l'événement uniquement (pas de révision a posteriori)
+  seuils: {sharpe_min: 1.0, perte_max: 0.15}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

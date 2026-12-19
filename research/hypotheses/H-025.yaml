@@ -1,0 +1,25 @@
+# Rédigé par Claude, programme phase 1 validé par l'utilisateur le 19/12/2026.
+id: H-025
+titre: Tendance forex sur EURUSD, GBPUSD et USDJPY
+intuition: >
+  Deuxième classe d'actifs, à la manière des CTA : signe des rendements sur 1, 3 et 6 mois,
+  taille par volatilité 60 jours, long ou court, rééquilibrage journalier. Le forex suit ses
+  propres moteurs (banques centrales, taux), donc des paris indépendants de la crypto.
+famille: moteur_tendance
+instruments: [EURUSD, GBPUSD, USDJPY]
+features: [quant.xs.engines.trend_scores]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  horizons_jours: [20, 60, 120]
+  fenetre_vol_jours: 60
+  cible_vol: 0.10
+  plafond: 1.0
+  levier_brut: 3.0
+  tampon: 0.05
+  debut_evaluation: "2022-07-01"
+  seuils: {sharpe_min: 0.4, asymetrie_min: 0.0, perte_max: 0.20}
+  limite_connue: le différentiel de taux (swap) n'est pas compté
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 0.4}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

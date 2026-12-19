@@ -1,0 +1,28 @@
+# Portefeuille FIGÉ le 19/12/2026 sur choix de l'utilisateur (carte « Figer les 3 moteurs + suivre H-031 »),
+# écrit avant toute donnée 2026 de ces moteurs. Jugé à l'aveugle mois par mois dès juin 2026.
+id: H-026
+titre: Portefeuille figé v2 (tendance majeures, base trimestrielle, carry funding)
+intuition: >
+  Trois moteurs validés sur 2022-2025 et presque sans lien entre eux : tendance sur BTC, ETH,
+  SOL, BNB (H-022), base des futures trimestriels BTC/ETH (H-023) et carry du funding (H-019).
+  Les combiner à risque égal réduit les mauvais mois sans dépendre d'un seul pari.
+famille: portefeuille
+instruments: [BTC, ETH, SOL, BNB perps, futures trimestriels BTC/ETH, comptant, top 30 perps]
+features: [rendements journaliers nets des trois moteurs]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  moteurs:
+    tendance: H-022, exécution limite simulée (taker en repli), configuration TREND2 inchangée
+    base: H-023, deux jambes au marché, configuration BASIS inchangée
+    carry: H-019, deux jambes au marché, configuration CARRY inchangée
+  allocation: parts de capital inverses à la vol des 90 jours précédents (jour exclu), somme 1
+  plafonds: {carry: 0.3333}
+  levier_ajoute: aucun
+  cout_reallocation: taker perp × levier brut du moteur (tendance 2, base 2, carry 2)
+  lecture: mois par mois dès 2026-06, dans l'ordre, une fois par mois, bilan après chaque mois
+  donnees_2026_avant_juin: servent seulement à l'état des moteurs et à la vol de l'allocateur, non jugées
+  seuils_finaux: {sharpe_min: 1.0, perte_max: 0.15, mois_gagnants_min: 4 sur 6}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

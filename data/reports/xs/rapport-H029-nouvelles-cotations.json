@@ -1,0 +1,101 @@
+{
+  "trial_id": "T-20261219-6df06923",
+  "hypothesis": "H-029",
+  "config": {
+    "hypothesis": "H-029",
+    "listed_after": "2022-03-01",
+    "delay_h": 72,
+    "hold_h": 720,
+    "stop_up": 0.3,
+    "cap": 0.1,
+    "vol_budget": 0.25,
+    "gross_max": 1.0,
+    "hedge": "BTCUSDT",
+    "beta": 1.0,
+    "execution": "marche (taker), decision horaire, execution a la cloture suivante",
+    "debut_evaluation": "2022-06-01",
+    "seuils": {
+      "sharpe_min": 1.0,
+      "perte_max": 0.2
+    },
+    "evaluation": "2022-06-01 -> debut bloc final"
+  },
+  "n_trials": 97,
+  "taker": {
+    "sharpe": 1.176,
+    "dsr": 0.375,
+    "ann_return": 0.6077,
+    "ann_vol": 0.5165,
+    "max_drawdown": 0.4027,
+    "skew_daily": 0.738,
+    "worst_month": -0.1712,
+    "best_month": 0.5886,
+    "sharpe_by_year": {
+      "2022": 0.48,
+      "2023": 0.52,
+      "2024": 1.38,
+      "2025": 1.7
+    },
+    "gross_ann": 0.6608,
+    "funding_ann": -0.0315,
+    "cost_ann": 0.0218,
+    "turnover_daily": 0.092
+  },
+  "taker_depuis_2023": {
+    "sharpe": 1.271,
+    "dsr": 0.363,
+    "ann_return": 0.7108,
+    "ann_vol": 0.5592,
+    "max_drawdown": 0.4027,
+    "skew_daily": 0.675,
+    "worst_month": -0.1712,
+    "best_month": 0.5886,
+    "sharpe_by_year": {
+      "2023": 0.52,
+      "2024": 1.38,
+      "2025": 1.7
+    },
+    "gross_ann": 0.7679,
+    "funding_ann": -0.0322,
+    "cost_ann": 0.0251,
+    "turnover_daily": 0.106
+  },
+  "principal": "taker",
+  "positions": 408,
+  "brut_court_moyen": 0.507,
+  "part_du_temps_investi": 0.916,
+  "motifs": {
+    "duree": 247,
+    "stop": 161
+  },
+  "court_couvert": {
+    "moyenne": 0.0715,
+    "mediane": 0.1602,
+    "gagnants": 0.581,
+    "pire": -1.1623,
+    "meilleur": 0.8824,
+    "par_annee": {
+      "2022": {
+        "count": 12,
+        "mean": 0.0982,
+        "median": 0.1194
+      },
+      "2023": {
+        "count": 94,
+        "mean": 0.0447,
+        "median": 0.1018
+      },
+      "2024": {
+        "count": 111,
+        "mean": 0.0983,
+        "median": 0.1795
+      },
+      "2025": {
+        "count": 191,
+        "mean": 0.0674,
+        "median": 0.1707
+      }
+    }
+  },
+  "verdict": "rejete"
+}

@@ -216,3 +216,14 @@ def read_funding(
         if symbols is None or sym in symbols:
             out[sym] = pd.read_parquet(path)
     return out
+
+
+def first_bar_times(root: Path | None = None) -> pd.Series:
+    """Heure de la première barre de chaque contrat (date de cotation, ou début des archives)."""
+    base = (root or XS) / f"bars_{INTERVAL}"
+    out = {}
+    for path in sorted(base.glob("instrument=*/data.parquet")):
+        ts = pd.read_parquet(path, columns=["ts"])["ts"]
+        if len(ts):
+            out[path.parent.name.removeprefix("instrument=")] = ts.min()
+    return pd.Series(out, dtype="datetime64[us, UTC]").sort_values()

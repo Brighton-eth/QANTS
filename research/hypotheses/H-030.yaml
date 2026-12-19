@@ -1,0 +1,28 @@
+# Rédigé par Claude AVANT tout test, programme phase 1 (19/12/2026).
+id: H-030
+titre: Panel refait en nombreux petits paris plafonnés
+intuition: >
+  E1 avait un signal réel (IC 0,05 à 0,10) mais pertes concentrées sur quelques contrats :
+  poids jusqu'à 10 % par nom, univers de 50 incluant des actifs non crypto (or, pétrole,
+  actions). Avec 100 contrats crypto et 3 % au plus par nom, le même signal est réparti en
+  plus de paris : un squeeze isolé coûte au plus 3 % du brut au lieu de 10 %.
+famille: panel
+instruments: [100 perpétuels USDT-M Binance les plus liquides, hors non crypto et stables]
+features: [mêmes features que H-017 / E1]
+etiquette: {type: rendement_vol, horizon_min: 1440}  # rendement relatif net de funding, comme H-017
+parametres:
+  univers: top 100 par volume 30 j, historique 720 h minimum
+  exclus: [XAU, XAG, CL, BZ, CRCL, SNDK, MU, et tout perp non crypto]
+  modele: arbres (hgb), horizon 24 h, walk-forward purgé comme H-017
+  neutraliser: [taille, volatilite]
+  plafond_nom: 0.03
+  brut: 2.0
+  tampon: 0.005
+  reequilibrage_h: 8
+  couts: limite simulée comme E1 (simulate_limit) et taker
+  evaluation: 2023-01-01 au début du bloc final (2025-12-07)
+  seuils: {sharpe_min: 1.5, perte_max: 0.15}
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.5}
+auteur: claude
+cree_le: 2026-12-19
+statut: brouillon

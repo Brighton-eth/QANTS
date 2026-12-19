@@ -1,0 +1,19 @@
+# Rédigé par Claude après l'étude des concurrents validée par l'utilisateur le 17/12/2026.
+id: H-018
+titre: Tendance multi-horizons sur BTC, ETH et grosses alts
+intuition: >
+  Les CTA et les petits quants qui durent suivent la tendance : petites pertes fréquentes, gros gains rares (asymétrie positive), l'inverse du panel qui vend la prime de squeeze. Signe des rendements 24 h, 72 h, 7 j et 14 j, taille par volatilité 7 j, long ou court.
+famille: moteur_tendance
+instruments: [top 12 USDT-M par liquidité glissante 30 j]
+features: [quant.xs.engines.trend_scores]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  univers_top: 12
+  cible_vol: 0.20
+  plafond: 0.5
+  levier_brut: 2.0
+  tampon: 0.01
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-17
+statut: brouillon

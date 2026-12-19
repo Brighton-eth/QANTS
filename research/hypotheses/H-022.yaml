@@ -1,0 +1,21 @@
+# Rédigé par Claude après l'arrêt d'E1, décision de l'utilisateur du 18/12/2026.
+id: H-022
+titre: Tendance renforcée sur les quatre cryptos majeures
+intuition: >
+  Forme CTA de la tendance : seulement BTC, ETH, SOL et BNB (liquides, jamais récents),
+  horizons 3 à 30 jours, taille par volatilité 14 jours, cible 15 %, long ou court.
+  Moins de bruit et de frais que H-018 sur 12 contrats changeants.
+famille: moteur_tendance
+instruments: [BTCUSDT, ETHUSDT, SOLUSDT, BNBUSDT]
+features: [quant.xs.engines.trend_scores]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  horizons_h: [72, 168, 336, 720]
+  cible_vol: 0.15
+  plafond: 0.75
+  levier_brut: 2.0
+  tampon: 0.02
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 0.8}
+auteur: claude
+cree_le: 2026-12-18
+statut: brouillon

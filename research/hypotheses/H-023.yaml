@@ -1,0 +1,22 @@
+# Rédigé par Claude après l'arrêt d'E1, décision de l'utilisateur du 18/12/2026.
+id: H-023
+titre: Base des futures trimestriels BTC et ETH
+intuition: >
+  Cœur du crypto carry de la BIS : long comptant, court sur le future trimestriel quand sa
+  prime annualisée dépasse 8 %, tenu jusqu'à 2 jours de l'échéance ou sortie si la prime
+  passe sous 2 %. Rendement connu à l'entrée, sans variation de funding.
+famille: moteur_carry
+instruments: [BTCUSDT, ETHUSDT, futures trimestriels]
+features: [quant.xs.engines.annualized_basis]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  entree_ann: 0.08
+  sortie_ann: 0.02
+  jours_min: 14
+  jours_max: 120
+  sortie_jours_avant_echeance: 2
+  poids_par_actif: 0.5
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-18
+statut: brouillon

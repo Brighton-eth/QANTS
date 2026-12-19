@@ -1,0 +1,122 @@
+{
+  "trial_id": "T-20261219-47e6f010",
+  "hypothesis": "H-032",
+  "config": {
+    "hypothesis": "H-032",
+    "moteurs": {
+      "tendance": "H-022 limite",
+      "base": "H-023 taker",
+      "carry": "H-019 taker"
+    },
+    "allocation": "parts inverses a max(vol 90 j precedents, plancher), moteurs a l'arret exclus",
+    "window_d": 90,
+    "caps": {
+      "carry": 0.3333333333333333,
+      "base": 0.6
+    },
+    "levier_brut_moteurs": {
+      "tendance": 2.0,
+      "base": 2.0,
+      "carry": 2.0
+    },
+    "cout_reallocation": "taker perp",
+    "seuils_finaux": {
+      "sharpe_min": 1.0,
+      "perte_max": 0.15,
+      "mois_gagnants_min": "4 sur 5"
+    },
+    "evaluation": "2022-02-01 -> debut bloc final",
+    "plancher_vol_annuelle": 0.02,
+    "jours_arret": 3
+  },
+  "portefeuille": {
+    "sharpe": 1.003,
+    "dsr": 0.27,
+    "ann_return": 0.1472,
+    "ann_vol": 0.1468,
+    "max_drawdown": 0.1294,
+    "skew_daily": 2.473,
+    "worst_month": -0.0798,
+    "months_below_-5pct": 2,
+    "sharpe_by_year": {
+      "2022": 0.48,
+      "2023": 1.63,
+      "2024": 2.27,
+      "2025": 0.78
+    },
+    "mois_gagnants": "29/47"
+  },
+  "seuls": {
+    "tendance": {
+      "sharpe": 1.028,
+      "dsr": 0.292,
+      "ann_return": 0.2065,
+      "ann_vol": 0.2009,
+      "max_drawdown": 0.1313,
+      "skew_daily": 1.511,
+      "worst_month": -0.0805,
+      "months_below_-5pct": 3,
+      "sharpe_by_year": {
+        "2022": 0.6,
+        "2023": 1.55,
+        "2024": 1.32,
+        "2025": 0.63
+      }
+    },
+    "base": {
+      "sharpe": 2.347,
+      "dsr": 0.978,
+      "ann_return": 0.0517,
+      "ann_vol": 0.022,
+      "max_drawdown": 0.0187,
+      "skew_daily": 2.178,
+      "worst_month": -0.0052,
+      "months_below_-5pct": 0,
+      "sharpe_by_year": {
+        "2022": 1.88,
+        "2023": 1.1,
+        "2024": 3.39,
+        "2025": 4.26
+      }
+    },
+    "carry": {
+      "sharpe": 2.38,
+      "dsr": 0.959,
+      "ann_return": 0.0232,
+      "ann_vol": 0.0098,
+      "max_drawdown": 0.0265,
+      "skew_daily": -1.863,
+      "worst_month": -0.007,
+      "months_below_-5pct": 0,
+      "sharpe_by_year": {
+        "2022": -0.55,
+        "2023": 2.24,
+        "2024": 4.18,
+        "2025": 0.77
+      }
+    }
+  },
+  "parts_moyennes": {
+    "tendance": 0.54,
+    "base": 0.331,
+    "carry": 0.129
+  },
+  "correlations": {
+    "tendance": {
+      "tendance": 1.0,
+      "base": -0.048,
+      "carry": -0.09
+    },
+    "base": {
+      "tendance": -0.048,
+      "base": 1.0,
+      "carry": 0.045
+    },
+    "carry": {
+      "tendance": -0.09,
+      "base": 0.045,
+      "carry": 1.0
+    }
+  },
+  "part_moyenne_liquidites": 0.0
+}

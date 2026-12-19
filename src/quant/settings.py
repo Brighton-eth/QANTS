@@ -17,7 +17,7 @@ STORE = DATA / "parquet"
 REPORTS = DATA / "reports"
 CONSOLE = ROOT / "console"
 
-Venue = Literal["binance_spot", "binance_um", "dukascopy", "oanda", "histdata"]
+Venue = Literal["binance_spot", "binance_um", "dukascopy", "oanda", "histdata", "hyperliquid"]
 
 
 class _Strict(BaseModel):

@@ -1,0 +1,16 @@
+# Rédigé par Claude après l'étude des concurrents validée par l'utilisateur le 17/12/2026.
+id: H-021
+titre: Positionnement contre les squeezes
+intuition: >
+  Les squeezes qui coûtent à la jambe courte se préparent : intérêt ouvert qui monte pendant la baisse (courts qui s'empilent), foule très courte (H-006). Features de positionnement et filtre sans court.
+famille: modele_panel
+instruments: [panel USDT-M, top 50]
+features: [quant.xs.features.positioning_features]
+etiquette: {type: rendement_vol, horizon_min: 1440}
+parametres:
+  oi_72h_min: 0.20
+  z_foule_max: -2.0
+critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
+auteur: claude
+cree_le: 2026-12-17
+statut: brouillon
