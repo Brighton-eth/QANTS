@@ -25,6 +25,9 @@ parametres:
   couts: taker Binance aller et retour, funding inclus
   evaluation: 2022-06-01 au début du bloc final (2025-12-07)
   seuils: {sharpe_min: 1.0, perte_max: 0.20}
+  # Ajout du 19/12/2026 (choix de l'utilisateur), avant toute donnée 2026 : rejeté sur la recherche
+  # (perte max 20,1 %), suivi à part, hors portefeuille, mois par mois dès 2026-06.
+  observation: {premier_mois: 2026-06, entree_au_portefeuille: Sharpe > 1 et perte max < 20 % sur juin-novembre 2026}
 critere_succes: {dsr_min: 0.95, trades_min: 300, sharpe_net_min: 1.0}
 auteur: claude
 cree_le: 2026-12-19
